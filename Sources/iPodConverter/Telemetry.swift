@@ -11,7 +11,7 @@ import FoundationNetworking
 /// Так видно, сколько человек пользуется программой и на каких версиях.
 enum Telemetry {
     /// Публичный ключ приложения в Aptabase (A-EU-… / A-US-…). Пустой — статистика выключена и не спрашиваем.
-    static let appKey = ProcessInfo.processInfo.environment["IPODCONVERTER_TELEMETRY_KEY"] ?? ""
+    static let appKey = ProcessInfo.processInfo.environment["IPODCONVERTER_TELEMETRY_KEY"] ?? "A-US-1348338284"
 
     static let consentKey = "telemetry.consent"
     private static let lastSentKey = "telemetry.lastSentDay"
