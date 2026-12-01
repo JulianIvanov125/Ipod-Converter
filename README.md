@@ -175,8 +175,9 @@ On first launch the app asks whether it may send anonymous usage statistics — 
 analytics): app version, OS name and version, Mac model or Linux distribution and CPU type, interface language.
 No files, file names, paths, names, emails or device IDs; Aptabase does not store IP addresses. It only shows how
 many people use the app and on which versions. Change your answer any time: **iPod Converter → Send Anonymous Usage
-Statistics** on Mac, the **⋮** menu on Linux. The code is in
-[`Telemetry.swift`](Sources/iPodConverter/Telemetry.swift).
+Statistics** on Mac, the **⋮** menu on Linux, **Output → Send Anonymous Usage Statistics** on Windows. The code is in
+[`Telemetry.swift`](Sources/iPodConverter/Telemetry.swift) (Mac, Linux) and
+[`Telemetry.cs`](windows/WinUI/Telemetry.cs) (Windows).
 
 ## Build from source
 

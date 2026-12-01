@@ -10,6 +10,9 @@ public static class Strings
         "ru" => 1, "uk" => 2, "be" => 3, _ => 0,
     };
 
+    /// <summary>Язык интерфейса для статистики: en, ru, uk или be.</summary>
+    public static string LanguageCode => Lang switch { 1 => "ru", 2 => "uk", 3 => "be", _ => "en" };
+
     private static string T(string en, string ru, string uk, string be) => Lang switch { 1 => ru, 2 => uk, 3 => be, _ => en };
 
     public static string AddFiles => T("Add Files", "Добавить файлы", "Додати файли", "Дадаць файлы");
@@ -95,5 +98,17 @@ public static class Strings
         "Для этого формата может понадобиться кодек из Microsoft Store (HEVC, AV1…). Попробуйте системный плеер.",
         "Для цього формату може знадобитися кодек з Microsoft Store (HEVC, AV1…). Спробуйте системний плеєр.",
         "Для гэтага фармату можа спатрэбіцца кодэк з Microsoft Store (HEVC, AV1…). Паспрабуйце сістэмны плэер.");
+    // Анонимная статистика (Telemetry.cs) — тексты как в Localization.swift, переключатель — в меню «Выход».
+    public static string TelMenu => T("Send Anonymous Usage Statistics", "Отправлять анонимную статистику",
+        "Надсилати анонімну статистику", "Адпраўляць ананімную статыстыку");
+    public static string TelAskTitle => T("Help improve iPod Converter?", "Помочь улучшить iPod Converter?",
+        "Допомогти покращити iPod Converter?", "Дапамагчы палепшыць iPod Converter?");
+    public static string TelAskMessage => T(
+        "Once a day the app can send an anonymous signal: app version, system version and computer model. No files, names or personal data, and no device ID. This shows how many people use the app and which versions to support. You can turn it off any time in the Output menu.",
+        "Раз в день программа может отправлять анонимный сигнал: версию программы, версию системы и модель компьютера. Без файлов, имён, личных данных и ID устройства. Так видно, сколько людей пользуется программой и какие версии поддерживать. Выключить можно в любой момент в меню «Выход».",
+        "Раз на день програма може надсилати анонімний сигнал: версію програми, версію системи й модель комп’ютера. Без файлів, імен, особистих даних та ID пристрою. Так видно, скільки людей користується програмою і які версії підтримувати. Вимкнути можна будь-коли в меню «Вихід».",
+        "Раз на дзень праграма можа адпраўляць ананімны сігнал: версію праграмы, версію сістэмы і мадэль камп’ютара. Без файлаў, імёнаў, асабістых даных і ID прылады. Так відаць, колькі людзей карыстаецца праграмай і якія версіі падтрымліваць. Выключыць можна ў любы момант у меню «Выхад».");
+    public static string TelAllow => T("Allow", "Разрешить", "Дозволити", "Дазволіць");
+    public static string TelDeny => T("Don’t Send", "Не отправлять", "Не надсилати", "Не адпраўляць");
     public static string ChooseFiles => T("Choose music and videos", "Выберите музыку и видео", "Виберіть музику та відео", "Выберыце музыку і відэа");
 }

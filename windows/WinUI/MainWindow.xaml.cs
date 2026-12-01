@@ -86,7 +86,36 @@ public sealed partial class MainWindow : Window
         if (startupFiles.Length > 0) _engine.Add(startupFiles);
         // Как на Mac: сама проверяет обновления не чаще раза в 20 часов.
         if (Updater.AutoCheckDue) _ = CheckForUpdates(manual: false);
+        // Анонимная статистика: галочка в меню «Выход»; при первом открытии окна — вопрос (если ключ задан).
+        TelemetryItem.Text = Strings.TelMenu;
+        TelemetryItem.Visibility = Telemetry.Configured ? Visibility.Visible : Visibility.Collapsed;
+        TelemetryItem.IsChecked = Telemetry.Consent == true;
+        Root.Loaded += async (_, _) =>
+        {
+            if (Telemetry.NeedsAsk) await AskTelemetry();
+            else Telemetry.AppStarted();
+        };
     }
+
+    // MARK: статистика
+
+    private async Task AskTelemetry()
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot,
+            Title = Strings.TelAskTitle,
+            Content = new TextBlock { Text = Strings.TelAskMessage, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = Strings.TelAllow,
+            CloseButtonText = Strings.TelDeny,
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        var allow = await dialog.ShowAsync() == ContentDialogResult.Primary;
+        Telemetry.Consent = allow;   // при согласии сразу уходит app_started
+        TelemetryItem.IsChecked = allow;
+    }
+
+    private void Telemetry_Click(object sender, RoutedEventArgs e) => Telemetry.Consent = TelemetryItem.IsChecked;
 
     // MARK: обновления
 

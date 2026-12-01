@@ -78,6 +78,7 @@
                         <MenuFlyoutItem x:Name="CheckUpdatesItem" Click="CheckUpdates_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE895;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
+                        <ToggleMenuFlyoutItem x:Name="TelemetryItem" Click="Telemetry_Click" Visibility="Collapsed" />
                         <MenuFlyoutItem x:Name="VersionItem" IsEnabled="False" />
                     </MenuFlyout>
                 </DropDownButton.Flyout>
