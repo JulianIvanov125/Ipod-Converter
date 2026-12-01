@@ -85,6 +85,7 @@ final class LinuxWindow {
     private var convertButton: Widget!
     private var clearButton: Widget!
     private var banner: Widget!
+    private var telemetryCheck: Widget!
     /// Плеер не смог (нет GStreamer или кодека) — открываем системным плеером.
     private var playFallback: UnsafeMutableRawPointer!
     private var updating = false
@@ -134,6 +135,21 @@ final class LinuxWindow {
         cg_tooltip(updButton, L.t("Check for updates", "Проверить обновления", "Перевірити оновлення", "Праверыць абнаўленні"))
         on(updButton, "clicked") { [unowned self] in self.checkForUpdates(userInitiated: true) }
         cg_header_end(header, updButton)
+        if Telemetry.configured {
+            // Меню ⋮ с галочкой «Отправлять анонимную статистику».
+            let menu = cg_box(1, 6)!
+            cg_margins(menu, 6, 6, 6, 6)
+            telemetryCheck = cg_check_label(L.telMenu)
+            cg_check_set(telemetryCheck, Telemetry.consent == true ? 1 : 0)
+            on(telemetryCheck, "toggled") { [unowned self] in
+                let on = cg_check_get(self.telemetryCheck) != 0
+                if Telemetry.consent != on { Telemetry.consent = on }
+            }
+            cg_append(menu, telemetryCheck)
+            let more = cg_menu_button("open-menu-symbolic", menu)!
+            cg_css_class(more, "flat")
+            cg_header_end(header, more)
+        }
         cg_toolbar_top(tv, header)
 
         // Плашка «Доступна версия …» — появляется, когда на GitHub есть версия новее.
@@ -238,9 +254,22 @@ final class LinuxWindow {
         engine.onChange = { [unowned self] in self.scheduleRefresh() }
         LinuxUpdater.shared.onChange = { [unowned self] in self.updateBanner() }
         LinuxUpdater.shared.checkOnLaunch()
+        Telemetry.appStarted()
         updateQuality()
         refresh(rebuild: true)
         cg_present(window)
+        if Telemetry.needsAsk { askTelemetry() }
+    }
+
+    // MARK: Статистика
+
+    private func askTelemetry() {
+        let answer = { [unowned self] (yes: Bool) in
+            Telemetry.consent = yes
+            cg_check_set(self.telemetryCheck, yes ? 1 : 0)
+        }
+        cg_ask(window, L.telAskTitle, L.telAskMessage, L.telAllow, L.telDeny, runPlain,
+               Callbacks.id { answer(true) }, Callbacks.id { answer(false) })
     }
 
     // MARK: Обновление

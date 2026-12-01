@@ -9,6 +9,7 @@ struct ContentView: View {
     @Bindable var store: Store
     @State private var isTargeted = false
     @State private var showCatalog = false
+    @State private var askTelemetry = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -103,6 +104,18 @@ struct ContentView: View {
             Button(L.permNotNow, role: .cancel) { IPodDetector.shared.askPermission = false }
         } message: {
             Text(L.permMessage)
+        }
+        .alert(L.telAskTitle, isPresented: $askTelemetry) {
+            Button(L.telAllow) { Telemetry.consent = true }
+            Button(L.telDeny, role: .cancel) { Telemetry.consent = false }
+        } message: {
+            Text(L.telAskMessage)
+        }
+        .task {
+            // Вопрос про статистику — один раз, когда окно уже открылось.
+            guard Telemetry.needsAsk else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            askTelemetry = Telemetry.needsAsk
         }
         .foregroundStyle(ink)
         .dropDestination(for: URL.self) { urls, _ in

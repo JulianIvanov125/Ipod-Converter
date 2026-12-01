@@ -838,6 +838,25 @@ enum L {
     }
 
     // Обновление
+    // Анонимная статистика (Telemetry.swift)
+    static var telMenu: String { t("Send Anonymous Usage Statistics", "Отправлять анонимную статистику",
+                                   "Надсилати анонімну статистику", "Адпраўляць ананімную статыстыку") }
+    static var telAskTitle: String { t("Help improve iPod Converter?", "Помочь улучшить iPod Converter?",
+                                       "Допомогти покращити iPod Converter?", "Дапамагчы палепшыць iPod Converter?") }
+    static var telAskMessage: String {
+        #if os(macOS)
+        let whereEN = "in the iPod Converter menu", whereRU = "в меню iPod Converter",
+            whereUK = "у меню iPod Converter", whereBE = "у меню iPod Converter"
+        #else
+        let whereEN = "in the ⋮ menu", whereRU = "в меню ⋮", whereUK = "у меню ⋮", whereBE = "у меню ⋮"
+        #endif
+        return t("Once a day the app can send an anonymous signal: app version, system version and computer model. No files, names or personal data, and no device ID. This shows how many people use the app and which versions to support. You can turn it off any time \(whereEN).",
+                 "Раз в день программа может отправлять анонимный сигнал: версию программы, версию системы и модель компьютера. Без файлов, имён, личных данных и ID устройства. Так видно, сколько людей пользуется программой и какие версии поддерживать. Выключить можно в любой момент \(whereRU).",
+                 "Раз на день програма може надсилати анонімний сигнал: версію програми, версію системи й модель комп’ютера. Без файлів, імен, особистих даних та ID пристрою. Так видно, скільки людей користується програмою і які версії підтримувати. Вимкнути можна будь-коли \(whereUK).",
+                 "Раз на дзень праграма можа адпраўляць ананімны сігнал: версію праграмы, версію сістэмы і мадэль камп’ютара. Без файлаў, імёнаў, асабістых даных і ID прылады. Так відаць, колькі людзей карыстаецца праграмай і якія версіі падтрымліваць. Выключыць можна ў любы момант \(whereBE).")
+    }
+    static var telAllow: String { t("Allow", "Разрешить", "Дозволити", "Дазволіць") }
+    static var telDeny: String { t("Don’t Send", "Не отправлять", "Не надсилати", "Не адпраўляць") }
     static var updMenu: String { t("Check for Updates…", "Проверить обновления…", "Перевірити оновлення…", "Праверыць абнаўленні…") }
     static var updChecking: String { t("Checking for updates…", "Проверяю обновления…", "Перевіряю оновлення…", "Правяраю абнаўленні…") }
     static func updUpToDate(_ v: String) -> String { t("You have the latest version (\(v)).", "У вас последняя версия (\(v)).", "У вас остання версія (\(v)).", "У вас апошняя версія (\(v)).") }

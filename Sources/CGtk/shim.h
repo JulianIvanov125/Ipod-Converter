@@ -275,3 +275,36 @@ static inline void cg_open_uri(GtkWidget *parent, const char *path) {
     gtk_file_launcher_launch(l, GTK_WINDOW(parent), NULL, NULL, NULL);
     g_object_unref(l); g_object_unref(f);
 }
+
+// --- Вопрос с двумя ответами и меню-кнопка ---
+typedef struct { cg_closure yes, no; } cg_ask_closure;
+static void cg__ask_done(gpointer dlg, const char *response, gpointer user) {
+    cg_ask_closure *c = user;
+    if (response && strcmp(response, "yes") == 0) c->yes.fn(c->yes.data);
+    else c->no.fn(c->no.data);
+}
+/// Модальный вопрос: «да» → yes(…), «нет» или закрытие → no(…). AdwMessageDialog есть в libadwaita 1.4.
+static inline void cg_ask(GtkWidget *parent, const char *heading, const char *body, const char *yes, const char *no,
+                          cg_cb fn, void *yesData, void *noData) {
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    GtkWidget *d = adw_message_dialog_new(GTK_WINDOW(parent), heading, body);
+    adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(d), "no", no, "yes", yes, NULL);
+    adw_message_dialog_set_response_appearance(ADW_MESSAGE_DIALOG(d), "yes", ADW_RESPONSE_SUGGESTED);
+    adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(d), "yes");
+    adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(d), "no");
+    cg_ask_closure *c = g_new0(cg_ask_closure, 1);
+    c->yes.fn = fn; c->yes.data = yesData; c->no.fn = fn; c->no.data = noData;
+    g_signal_connect_data(d, "response", G_CALLBACK(cg__ask_done), c, cg__free, 0);
+    gtk_window_present(GTK_WINDOW(d));
+G_GNUC_END_IGNORE_DEPRECATIONS
+}
+static inline GtkWidget *cg_check_label(const char *label) { return gtk_check_button_new_with_label(label); }
+/// Кнопка-значок с всплывающей панелью (child внутри).
+static inline GtkWidget *cg_menu_button(const char *icon, GtkWidget *child) {
+    GtkWidget *b = gtk_menu_button_new();
+    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(b), icon);
+    GtkWidget *p = gtk_popover_new();
+    gtk_popover_set_child(GTK_POPOVER(p), child);
+    gtk_menu_button_set_popover(GTK_MENU_BUTTON(b), p);
+    return b;
+}

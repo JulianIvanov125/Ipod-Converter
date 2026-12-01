@@ -19,7 +19,7 @@ enum LinuxMain {
         // Движок для окна WinUI: команды в stdin, состояние в stdout (JSON-строки).
         if args.first == "serve" { EngineServer.run() }
         // Без команды или с путями к файлам («Открыть с помощью») — окно.
-        guard let cmd = args.first, ["convert", "dups", "models", "update", "version"].contains(cmd) else {
+        guard let cmd = args.first, ["convert", "dups", "models", "update", "version", "telemetry-test"].contains(cmd) else {
             #if os(Windows)
             WindowsApp.run(files: args.map { URL(fileURLWithPath: $0) })
             #else
@@ -43,6 +43,11 @@ enum LinuxMain {
             print(AppVersion.current)
             return 0
         #if os(Linux)
+        case "telemetry-test":
+            // Одно отладочное событие в Aptabase — проверка ключа и сети.
+            let error = await Telemetry.send("telemetry_test")
+            print("telemetry: \(error ?? "ok")")
+            return error == nil ? 0 : 1
         case "update":
             // ipod-converter update [--install]: проверить новую версию и, с --install, поставить её.
             guard let r = await LinuxUpdater.shared.check() else {

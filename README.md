@@ -168,6 +168,16 @@ app version, macOS, iPod models, the last error report and recent log lines, wit
 and choose how to send it: a prefilled GitHub issue or an email with the log attached. Nothing is sent automatically.
 The log lives in `~/Library/Logs/iPod Converter/` (**Help → Show Log in Finder**).
 
+## Anonymous usage statistics
+
+On first launch the app asks whether it may send anonymous usage statistics — nothing is sent unless you choose
+**Allow**. If you agree, it sends one event a day to [Aptabase](https://aptabase.com) (open-source, privacy-first
+analytics): app version, OS name and version, Mac model or Linux distribution and CPU type, interface language.
+No files, file names, paths, names, emails or device IDs; Aptabase does not store IP addresses. It only shows how
+many people use the app and on which versions. Change your answer any time: **iPod Converter → Send Anonymous Usage
+Statistics** on Mac, the **⋮** menu on Linux. The code is in
+[`Telemetry.swift`](Sources/iPodConverter/Telemetry.swift).
+
 ## Build from source
 
 **Mac** — needs Xcode Command Line Tools and Homebrew.
