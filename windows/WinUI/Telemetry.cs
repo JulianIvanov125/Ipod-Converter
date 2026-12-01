@@ -15,7 +15,7 @@ public static class Telemetry
 {
     /// <summary>Публичный ключ приложения в Aptabase (A-EU-… / A-US-…). Пустой — статистика выключена и не спрашиваем.
     /// Пока настоящего ключа нет, его можно задать переменной IPODCONVERTER_TELEMETRY_KEY (для проверки).</summary>
-    private const string BuiltInKey = "";
+    private const string BuiltInKey = "A-US-1348338284";
     public static string AppKey =>
         Environment.GetEnvironmentVariable("IPODCONVERTER_TELEMETRY_KEY") is { Length: > 0 } k ? k : BuiltInKey;
 
