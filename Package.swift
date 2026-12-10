@@ -12,6 +12,12 @@ let package = Package(
             name: "iPodConverter",
             dependencies: [.target(name: "CGtk", condition: .when(platforms: [.linux]))],
             path: "Sources/iPodConverter"
+        ),
+        // Юнит-тесты общей логики (Swift Testing): ./run_tests.sh
+        .testTarget(
+            name: "iPodConverterTests",
+            dependencies: ["iPodConverter"],
+            path: "Tests/iPodConverterTests"
         )
     ]
 )
