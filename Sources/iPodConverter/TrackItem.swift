@@ -84,7 +84,9 @@ final class TrackItem: Identifiable {
         if info?.artist == nil { info?.artist = meta.fields["artist"] }
         if info?.album == nil { info?.album = meta.fields["album"] }
         for (k, v) in meta.fields where info?.tags[k] == nil { info?.tags[k] = v }
-        if artwork == nil, let f = meta.coverFile, let img = NSImage(contentsOf: f) { artwork = img }
+        if artwork == nil, let f = meta.coverFile {
+            Task { if let img = await CoverThumb.load(f), artwork == nil { artwork = img } }
+        }
         Task { await writeTagsToFile() }
     }
 

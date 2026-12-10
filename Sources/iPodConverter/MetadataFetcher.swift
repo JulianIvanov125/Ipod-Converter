@@ -166,7 +166,7 @@ final class MetadataFetcher {
         let big = art100.replacingOccurrences(of: "100x100bb", with: "1200x1200bb")
         guard let url = URL(string: big),
               let (data, resp) = try? await URLSession.shared.data(from: url),
-              (resp as? HTTPURLResponse)?.statusCode == 200, NSImage(data: data) != nil else { return nil }
+              (resp as? HTTPURLResponse)?.statusCode == 200, CoverThumb.isImage(data) else { return nil }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("iPodConverter/covers", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let file = dir.appendingPathComponent("\(collectionId).jpg")
