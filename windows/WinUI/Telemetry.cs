@@ -62,8 +62,8 @@ public static class Telemetry
         var now = DateTime.UtcNow;
         var sessionId = (long)(now - DateTime.UnixEpoch).TotalSeconds * 100_000_000L + Random.Shared.NextInt64(0, 100_000_000);
         var osVersion = $"{Environment.OSVersion.Version.Major}.{Environment.OSVersion.Version.Minor}.{Environment.OSVersion.Version.Build}";
-        var body = new JsonArray
-        {
+        // new JsonArray(JsonNode) — без рефлексии: окно собирается с обрезкой .NET.
+        var body = new JsonArray(
             new JsonObject
             {
                 ["timestamp"] = now.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
@@ -81,8 +81,7 @@ public static class Telemetry
                     ["deviceModel"] = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64",
                 },
                 ["props"] = new JsonObject(),
-            },
-        };
+            });
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };

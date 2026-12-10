@@ -21,7 +21,7 @@ The Windows zips (`iPod-Converter-<version>-Windows-x64.zip` / `-arm64.zip`) bun
 
 | Component | Version | License | Source |
 |---|---|---|---|
-| FFmpeg (`engine\ffmpeg.exe`, `engine\ffprobe.exe`) | n8.1 GPL build by BtbN (`ffmpeg-n8.1-latest-win64-gpl` / `-winarm64-gpl`) | GPL-3.0-or-later | https://github.com/BtbN/FFmpeg-Builds (build scripts and the sources of every included library); FFmpeg: https://ffmpeg.org |
+| FFmpeg (`engine\ffmpeg.exe`, `engine\ffprobe.exe` and the `av*.dll`, `sw*.dll` libraries next to them) | n8.1 GPL shared build by BtbN (`ffmpeg-n8.1-latest-win64-gpl-shared` / `-winarm64-gpl-shared`) | GPL-3.0-or-later | https://github.com/BtbN/FFmpeg-Builds (build scripts and the sources of every included library); FFmpeg: https://ffmpeg.org |
 | Swift runtime and Foundation (linked into `engine\iPodConverter.exe`) | 6.4.3 | Apache-2.0 with Runtime Library Exception | https://github.com/swiftlang |
 | Windows App SDK / WinUI 3 | 2.6.5 | MIT | https://github.com/microsoft/WindowsAppSDK |
 | .NET runtime | 9 | MIT | https://github.com/dotnet/runtime |

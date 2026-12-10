@@ -80,28 +80,40 @@ public sealed class EngineClient : IDisposable
         return true;
     }
 
-    public void Send(object command)
+    /// <summary>Команда движку — одна JSON-строка. Через JsonObject, без рефлексии: окно собирается с обрезкой .NET.</summary>
+    private void Send(JsonObject command)
     {
-        try { _stdin?.WriteLine(JsonSerializer.Serialize(command)); }
+        try { _stdin?.WriteLine(command.ToJsonString()); }
         catch (IOException) { /* движок уже закрылся — Exited скажет почему */ }
     }
 
-    public void Add(IEnumerable<string> paths) => Send(new { cmd = "add", paths = paths.ToArray() });
+    private static JsonObject Cmd(string name) => new() { ["cmd"] = name };
+
+    public void Add(IEnumerable<string> paths)
+    {
+        var list = new JsonArray();
+        foreach (var p in paths) list.Add((JsonNode?)JsonValue.Create(p));   // JsonValue.Create(string) — без рефлексии (обрезка .NET)
+        var o = Cmd("add");
+        o["paths"] = list;
+        Send(o);
+    }
+
     public void Set(string? ipod = null, bool? max = null, string? output = null)
     {
-        var o = new JsonObject { ["cmd"] = "set" };
+        var o = Cmd("set");
         if (ipod != null) o["ipod"] = ipod;
         if (max != null) o["max"] = max;
         if (output != null) o["out"] = output;
-        try { _stdin?.WriteLine(o.ToJsonString()); } catch (IOException) { }
+        Send(o);
     }
-    public void Convert() => Send(new { cmd = "convert" });
-    public void Cancel() => Send(new { cmd = "cancel" });
-    public void Clear() => Send(new { cmd = "clear" });
-    public void Remove(string id) => Send(new { cmd = "remove", id });
-    public void Check(string id, bool on) => Send(new { cmd = "check", id, on });
-    public void Keep(string id) => Send(new { cmd = "keep", id });
-    public void TrashDuplicates() => Send(new { cmd = "trashDups" });
+
+    public void Convert() => Send(Cmd("convert"));
+    public void Cancel() => Send(Cmd("cancel"));
+    public void Clear() => Send(Cmd("clear"));
+    public void Remove(string id) { var o = Cmd("remove"); o["id"] = id; Send(o); }
+    public void Check(string id, bool on) { var o = Cmd("check"); o["id"] = id; o["on"] = on; Send(o); }
+    public void Keep(string id) { var o = Cmd("keep"); o["id"] = id; Send(o); }
+    public void TrashDuplicates() => Send(Cmd("trashDups"));
 
     public void Dispose()
     {

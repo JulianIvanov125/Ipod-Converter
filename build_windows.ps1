@@ -1,6 +1,7 @@
 ﻿# Windows-версия iPod Converter: окно WinUI 3 (windows/WinUI) + Swift-движок (iPodConverter.exe serve) + ffmpeg.
 # Запускать на Windows. Нужны: Swift для Windows, Visual Studio Build Tools (C++ для ARM64/x64 и Windows SDK), .NET SDK 9;
-# ffmpeg.exe и ffprobe.exe нужной архитектуры — папка в -FFmpegDir (или в PATH).
+# ffmpeg.exe и ffprobe.exe нужной архитектуры — папка в -FFmpegDir (или в PATH); лучше сборка BtbN «gpl-shared»
+# (ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip / -winarm64-gpl-shared-): её DLL копируются вместе с exe.
 #   powershell -ExecutionPolicy Bypass -File build_windows.ps1 -Arch x64 -FFmpegDir C:\Tools\ffmpeg-win64\bin
 # На ARM64-машине x64 собирается кросс-компиляцией (и запускается там же через эмуляцию — можно проверить).
 # Результат: build-windows\<arch>\iPod Converter\ и архив build-windows\iPod-Converter-<версия>-Windows-<arch>.zip;
@@ -41,6 +42,9 @@ foreach ($t in "ffmpeg.exe", "ffprobe.exe") {
     if (-not (Test-Path $src)) { throw "$t not found in $FFmpegDir" }
     Copy-Item $src $engineDir
 }
+# Сборка ffmpeg с общими библиотеками (BtbN «-gpl-shared»): ffmpeg.exe и ffprobe.exe маленькие, кодеки в DLL —
+# одна копия на оба, а не две по 160 МБ. Статическая сборка без DLL тоже подходит.
+Get-ChildItem $FFmpegDir -Filter *.dll | Copy-Item -Destination $engineDir
 Copy-Item LICENSE, THIRD_PARTY_NOTICES.md $dist
 
 Write-Host "== zip"
