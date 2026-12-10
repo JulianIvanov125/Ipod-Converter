@@ -95,17 +95,14 @@ private func names(_ list: [TrackItem]) -> [String] { list.map { $0.url.lastPath
         let fx = try Fixture(["a.mp3"])
         defer { fx.remove() }
         // Тот же файл по пути через символическую ссылку: /private/var/… ⇄ /var/… (у пользователя — ссылка или
-        // псевдоним на папку). Ошибка: повторы сравниваются по пути буквально, без resolvingSymlinksInPath —
-        // файл попадает в список дважды. Снять withKnownIssue, когда Store.addFiles станет сравнивать настоящие пути.
+        // псевдоним на папку). Повторы сравниваются по настоящему пути (realpath) — файл в списке один раз.
         let viaLink = URL(fileURLWithPath: fx.root.path.replacingOccurrences(of: "/private/var/", with: "/var/"))
             .appendingPathComponent("a.mp3")
         try #require(viaLink.path != fx.url("a.mp3").path && FileManager.default.fileExists(atPath: viaLink.path))
         let s = makeStore()
         await s.add([fx.url("a.mp3")]).value
         await s.add([viaLink]).value
-        withKnownIssue("duplicate check compares paths literally, not resolved") {
-            #expect(s.tracks.count == 1, "tracks: \(s.tracks.map(\.url.path))")
-        }
+        #expect(s.tracks.count == 1, "tracks: \(s.tracks.map(\.url.path))")
     }
 
     @Test func sectionFollowsWhatWasAdded() async throws {

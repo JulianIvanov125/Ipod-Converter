@@ -636,11 +636,13 @@ final class Store {
     private func addFiles(_ files: [URL]) {
         var addedAudio = 0, addedVideo = 0
         // Множества путей: проверка «уже в списке» не перебирает весь список для каждого файла.
-        var knownTracks = Set(tracks.map(\.url))
-        var knownItems = Set(items.map(\.url))
+        // Сравниваем настоящие пути: тот же файл через ссылку или псевдоним на папку (/var ⇄ /private/var)
+        // не должен попасть в список второй раз.
+        var knownTracks = Set(tracks.map { Self.realPath($0.url) })
+        var knownItems = Set(items.map { Self.realPath($0.url) })
         for file in files {
             if AudioRules.audioExtensions.contains(file.pathExtension.lowercased()) {
-                guard knownTracks.insert(file).inserted else { continue }
+                guard knownTracks.insert(Self.realPath(file)).inserted else { continue }
                 let t = TrackItem(url: file)
                 t.viewModel = model
                 tracks.append(t)
@@ -653,7 +655,7 @@ final class Store {
                     MetadataFetcher.shared.enqueue(t)   // пустые теги/обложку — из интернета
                 }
             } else {
-                guard knownItems.insert(file).inserted else { continue }
+                guard knownItems.insert(Self.realPath(file)).inserted else { continue }
                 let item = VideoItem(url: file)
                 item.viewModel = model
                 items.append(item)
@@ -667,6 +669,13 @@ final class Store {
         }
         if addedAudio > 0 && addedVideo == 0 { section = .music }
         if addedVideo > 0 && addedAudio == 0 { section = .videos }
+    }
+
+    /// Путь без символических ссылок (realpath). resolvingSymlinksInPath не годится: он срезает /private.
+    nonisolated static func realPath(_ url: URL) -> String {
+        guard let p = realpath(url.path, nil) else { return url.standardizedFileURL.path }
+        defer { free(p) }
+        return String(cString: p)
     }
 
     /// Видео, которые принимаем (ffmpeg читает почти всё; список — для фильтра папок и окна выбора).
