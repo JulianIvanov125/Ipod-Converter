@@ -247,11 +247,8 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
         #expect(RatingReader.fromTags(["rating": "80"]) == 80)
         #expect(RatingReader.fromTags(["fmps_rating": "0.6"]) == 60)
         #expect(RatingReader.fromTags(["rating": "0.4"]) == 40)
-        // Ошибка: запятую код меняет на точку при разборе числа, но шкалу 0–1 узнаёт по точке в исходной строке —
-        // «0,4» уходит в шкалу 1–5 и даёт «без оценки». Снять withKnownIssue, когда RatingReader починят.
-        withKnownIssue("decimal comma: \"0,4\" is read on the 1–5 scale") {
-            #expect(RatingReader.fromTags(["rating": "0,4"]) == 40)
-        }
+        // Десятичная запятая (так пишут теги в локалях с запятой) — та же шкала 0–1.
+        #expect(RatingReader.fromTags(["rating": "0,4"]) == 40)
         #expect(RatingReader.fromTags(["rating": "0"]) == nil)
         #expect(RatingReader.fromTags(["title": "x"]) == nil)
     }

@@ -9,7 +9,7 @@ enum RatingReader {
         for key in ["rating", "fmps_rating", "rating wmp", "rate"] {
             guard let raw = tags[key]?.trimmingCharacters(in: .whitespaces),
                   let v = Double(raw.replacingOccurrences(of: ",", with: ".")) else { continue }
-            if key == "fmps_rating" || (raw.contains(".") && v <= 1) { return clamp(v * 100) }
+            if key == "fmps_rating" || ((raw.contains(".") || raw.contains(",")) && v <= 1) { return clamp(v * 100) }
             if v <= 5 { return clamp(v * 20) }
             if v <= 100 { return clamp(v) }
             if v <= 255 { return fromPOPM(Int(v)) }
