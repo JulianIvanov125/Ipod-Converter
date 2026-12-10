@@ -1,7 +1,7 @@
 #!/bin/bash
 # Собирает самодостаточные ffmpeg и ffprobe (arm64, macOS 14+) для встраивания в приложение.
 #   ./build_ffmpeg.sh [путь к ffmpeg-<версия>.tar.xz]
-# Без аргумента скачивает исходники с ffmpeg.org и сверяет SHA-256 с формулой Homebrew.
+# Без аргумента скачивает исходники с ffmpeg.org; SHA-256 сверяется с вшитой суммой.
 # Нужны Homebrew-пакеты x264, lame и mpg123 (из них берутся только статические .a),
 # а для dav1d (программный декодер AV1) — meson, ninja и nasm: его собираем из исходников статически.
 # Результат: vendor/ffmpeg/ffmpeg и vendor/ffmpeg/ffprobe — без зависимостей от Homebrew.
@@ -19,9 +19,11 @@ mkdir -p "$OUT" "$WORK"
 TARBALL="${1:-$WORK/ffmpeg-$VER.tar.xz}"
 if [ ! -f "$TARBALL" ]; then
     curl -sL -o "$TARBALL" "https://ffmpeg.org/releases/ffmpeg-$VER.tar.xz"
-    WANT=$(brew info --json=v2 ffmpeg | python3 -c "import sys,json; print(json.load(sys.stdin)['formulae'][0]['urls']['stable']['checksum'])")
-    [ "$(shasum -a 256 "$TARBALL" | cut -d' ' -f1)" = "$WANT" ] || { echo "SHA-256 не совпал"; exit 1; }
 fi
+# SHA-256 исходников 9.0.2 — из формулы Homebrew той версии (homebrew-core 821eea4); вшит, потому что
+# Homebrew уже ушёл на новую версию. Меняете VER — поменяйте и сумму.
+[ "$(shasum -a 256 "$TARBALL" | cut -d' ' -f1)" = "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e" ] \
+    || { echo "SHA-256 исходников ffmpeg $VER не совпал"; exit 1; }
 
 # Статические библиотеки — в отдельную папку без .dylib, чтобы линкер не взял динамические.
 DEPS="$WORK/deps"
@@ -52,24 +54,34 @@ rm -rf "$WORK/dav1d-$DAV1D_VER"; tar -xf "$DAV1D_TAR" -C "$WORK"
       --default-library=static -Denable_tools=false -Denable_tests=false > "$WORK/dav1d.log" 2>&1 &&
   ninja -C build install >> "$WORK/dav1d.log" 2>&1 ) || { tail -5 "$WORK/dav1d.log"; exit 1; }
 
-SRC="$WORK/ffmpeg-$VER"
-rm -rf "$SRC"; tar -xf "$TARBALL" -C "$WORK"
-cd "$SRC"
-export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"   # только наши .pc — никакого Homebrew
-./configure \
-    --arch=arm64 --cc=clang \
-    --disable-autodetect \
-    --enable-gpl --enable-version3 \
-    --enable-libx264 --enable-libmp3lame --enable-libdav1d \
-    --enable-videotoolbox --enable-audiotoolbox \
-    --enable-zlib --enable-bzlib --enable-iconv \
-    --disable-shared --enable-static \
-    --disable-ffplay --disable-doc --disable-debug --disable-network \
-    --pkg-config-flags=--static \
-    --extra-cflags="-I$DEPS/include -mmacosx-version-min=14.0" \
-    --extra-ldflags="-L$DEPS/lib -mmacosx-version-min=14.0" \
-    --extra-libs="-lmpg123 -liconv" > "$WORK/configure.log" || { tail -5 "$WORK/configure.log"; exit 1; }
-make -j"$(sysctl -n hw.ncpu)" ffmpeg ffprobe > "$WORK/make.log" 2>&1 || { grep -E "error" "$WORK/make.log" | head -5; exit 1; }
-strip ffmpeg ffprobe
-cp ffmpeg ffprobe "$OUT/"
+# ffmpeg и ffprobe собираются раздельно: ffprobe только читает файлы, кодеры (x264, LAME), мьюксеры
+# и фильтры ему не нужны — без них он в разы меньше. ONLY=ffprobe ./build_ffmpeg.sh — пересобрать только его.
+build() {   # build <имя> <доп. флаги configure…>
+    local name=$1; shift
+    local SRC="$WORK/ffmpeg-$VER-$name"
+    rm -rf "$SRC" "$WORK/ffmpeg-$VER"; tar -xf "$TARBALL" -C "$WORK"; mv "$WORK/ffmpeg-$VER" "$SRC"
+    ( cd "$SRC"
+      export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"   # только наши .pc — никакого Homebrew
+      ./configure \
+          --arch=arm64 --cc=clang \
+          --disable-autodetect \
+          --enable-gpl --enable-version3 \
+          --enable-libdav1d \
+          --enable-zlib --enable-bzlib --enable-iconv \
+          --disable-shared --enable-static \
+          --disable-ffplay --disable-doc --disable-debug --disable-network \
+          --pkg-config-flags=--static \
+          --extra-cflags="-I$DEPS/include -mmacosx-version-min=14.0" \
+          --extra-ldflags="-L$DEPS/lib -mmacosx-version-min=14.0" \
+          "$@" > "$WORK/configure-$name.log" || { tail -5 "$WORK/configure-$name.log"; exit 1; }
+      make -j"$(sysctl -n hw.ncpu)" "$name" > "$WORK/make-$name.log" 2>&1 || { grep -E "error" "$WORK/make-$name.log" | head -5; exit 1; }
+      strip "$name"
+      cp "$name" "$OUT/" )
+}
+if [ "${ONLY:-}" != "ffprobe" ]; then
+    build ffmpeg --disable-ffprobe --enable-libx264 --enable-libmp3lame \
+        --enable-videotoolbox --enable-audiotoolbox --extra-libs="-lmpg123 -liconv"
+fi
+build ffprobe --disable-ffmpeg --disable-encoders --disable-muxers --disable-filters --disable-avfilter \
+    --disable-avdevice --disable-indevs --disable-outdevs --disable-swscale --extra-libs="-liconv"
 echo "Готово: $OUT ($(du -sh "$OUT" | cut -f1))"
