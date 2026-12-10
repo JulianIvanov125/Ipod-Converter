@@ -299,7 +299,37 @@ final class Store {
     }
 
     /// То, что видно в списке: после поиска и сортировки. По нему же идут «следующий/предыдущий» в плеере.
+    /// Список читают по нескольку раз за перерисовку (счётчики, кнопки, прогноз времени), а перерисовка идёт
+    /// на каждое движение прогресса — поэтому результат кэшируется, пока не изменилось то, от чего он зависит.
+    /// Подпись читает поля треков, от которых зависит список, — так SwiftUI по-прежнему следит за ними.
     var visibleTracks: [TrackItem] {
+        var h = Hasher()
+        h.combine(musicScope)
+        h.combine(trackSearch)
+        h.combine(trackSort)
+        h.combine(sortAscending)
+        h.combine(model)
+        for t in tracks {
+            h.combine(ObjectIdentifier(t))
+            h.combine(t.isChecked)
+            h.combine(t.rating)
+            h.combine(t.info == nil)
+            // Сортировка «Цель» зависит от своего формата трека.
+            if trackSort == .target { h.combine(t.formatOverride.map { "\($0)" }) }
+        }
+        h.combine(TrackItem.infoVersion)
+        if musicScope == .duplicates {
+            for (k, v) in dupKeep.sorted(by: { $0.key < $1.key }) { h.combine(k); h.combine(v) }
+        }
+        let sig = h.finalize()
+        if let c = visibleCache, c.sig == sig { return c.list }
+        let list = computeVisibleTracks()
+        visibleCache = (sig, list)
+        return list
+    }
+    @ObservationIgnored private var visibleCache: (sig: Int, list: [TrackItem])?
+
+    private func computeVisibleTracks() -> [TrackItem] {
         // «Дубликаты» — группами: оставляемый файл, под ним лишние копии. Сортировка не применяется.
         if musicScope == .duplicates {
             let q = TrackSearch.Query(trackSearch)
@@ -590,13 +620,27 @@ final class Store {
     @ObservationIgnored private var batchInLibrary: [String] = []
 
     /// Принимает файлы и папки: аудио уходит в «Музыку», остальное — в «Видео».
-    func add(_ urls: [URL]) {
-        guard hasIPod else { return }   // сначала выбрать iPod
+    /// Папки обходятся в фоне (тысячи файлов не подвешивают окно); отдельные файлы добавляются сразу.
+    /// Возвращает задачу — её можно дождаться, когда всё уже в списке.
+    @discardableResult
+    func add(_ urls: [URL]) -> Task<Void, Never> {
+        guard hasIPod else { return Task {} }   // сначала выбрать iPod
+        let hasFolder = urls.contains { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+        guard hasFolder else { addFiles(Self.expand(urls)); return Task {} }
+        return Task {
+            let files = await Task.detached(priority: .userInitiated) { Self.expand(urls) }.value
+            addFiles(files)
+        }
+    }
+
+    private func addFiles(_ files: [URL]) {
         var addedAudio = 0, addedVideo = 0
-        let files = Self.expand(urls)
+        // Множества путей: проверка «уже в списке» не перебирает весь список для каждого файла.
+        var knownTracks = Set(tracks.map(\.url))
+        var knownItems = Set(items.map(\.url))
         for file in files {
             if AudioRules.audioExtensions.contains(file.pathExtension.lowercased()) {
-                guard !tracks.contains(where: { $0.url == file }) else { continue }
+                guard knownTracks.insert(file).inserted else { continue }
                 let t = TrackItem(url: file)
                 t.viewModel = model
                 tracks.append(t)
@@ -609,7 +653,7 @@ final class Store {
                     MetadataFetcher.shared.enqueue(t)   // пустые теги/обложку — из интернета
                 }
             } else {
-                guard !items.contains(where: { $0.url == file }) else { continue }
+                guard knownItems.insert(file).inserted else { continue }
                 let item = VideoItem(url: file)
                 item.viewModel = model
                 items.append(item)
@@ -626,10 +670,10 @@ final class Store {
     }
 
     /// Видео, которые принимаем (ffmpeg читает почти всё; список — для фильтра папок и окна выбора).
-    static var videoExtensions: Set<String> { MediaKinds.videoExtensions }
+    nonisolated static var videoExtensions: Set<String> { MediaKinds.videoExtensions }
 
     /// Раскрывает папки (рекурсивно) в список файлов; из папок берём только аудио и видео.
-    static func expand(_ urls: [URL]) -> [URL] {
+    nonisolated static func expand(_ urls: [URL]) -> [URL] {
         let fm = FileManager.default
         var out: [URL] = []
         for url in urls {

@@ -12,6 +12,64 @@ enum SelfTest {
     private static var restoreSettings: () -> Void = {}
     static func runIfRequested() -> Bool {
         let args = CommandLine.arguments
+        // Список треков: папка добавляется в фоне, кэш visibleTracks сбрасывается при сортировке/отметках/поиске,
+        // миниатюра обложки не больше 200 px. --selftest-perf ПАПКА [картинка-обложка]
+        if let i = args.firstIndex(of: "--selftest-perf"), args.count > i + 1 {
+            let folder = URL(fileURLWithPath: args[i + 1])
+            let image = args.count > i + 2 ? URL(fileURLWithPath: args[i + 2]) : nil
+            Task { @MainActor in
+                let st = Store()
+                print("iPod выбран: \(st.hasIPod)")
+                var t0 = Date()
+                let task = st.add([folder])
+                print("add() вернулся за \(Int(Date().timeIntervalSince(t0) * 1000)) мс, в списке сразу: \(st.tracks.count)")
+                await task.value
+                print("после обхода папки: \(st.tracks.count) треков, \(st.items.count) видео за \(Int(Date().timeIntervalSince(t0) * 1000)) мс")
+                st.add([folder]); try? await Task.sleep(for: .seconds(1))
+                print("повторное добавление той же папки: \(st.tracks.count) (дублей не должно прибавиться)")
+                while st.tracks.contains(where: { $0.info == nil && $0.state == .loading }) { try? await Task.sleep(for: .milliseconds(200)) }
+                @MainActor func ok(_ name: String, _ cond: Bool) { print("\(cond ? "OK  " : "FAIL") \(name)") }
+                @MainActor func titles() -> [String] { st.visibleTracks.map(\.displayTitle) }
+                st.trackSort = .title; st.sortAscending = true
+                let asc = titles()
+                ok("сортировка по названию ↑", asc == st.tracks.map(\.displayTitle).sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+                st.sortAscending = false
+                ok("переключение ↓ сбрасывает кэш", titles() == asc.reversed() || Set(asc).count != asc.count)
+                st.trackSort = .rating; st.sortAscending = false
+                let top = st.tracks[st.tracks.count / 2]
+                let oldRating = top.rating
+                top.rating = 101
+                ok("смена оценки пересортировывает", st.visibleTracks.first === top)
+                top.rating = oldRating
+                st.trackSort = nil
+                st.setChecked(st.tracks[0], true)
+                st.musicScope = .selected
+                ok("отметка видна в «Выбранных»", st.visibleTracks.count == 1)
+                st.setChecked(st.tracks[0], false)
+                ok("снятие отметки сбрасывает кэш", st.visibleTracks.isEmpty)
+                st.musicScope = .all
+                st.trackSearch = String(st.tracks[0].displayTitle.prefix(4))
+                ok("поиск сужает список", st.visibleTracks.count <= st.tracks.count && st.visibleTracks.contains { $0 === st.tracks[0] })
+                st.trackSearch = ""
+                ok("пустой поиск — весь список", st.visibleTracks.count == st.tracks.count)
+                t0 = Date()
+                for _ in 0..<200 { _ = st.visibleTracks.count; _ = st.hasCheckedTracks; _ = st.convertibleTracks.count }
+                print("200 перерисовок (3 чтения списка) без изменений: \(Int(Date().timeIntervalSince(t0) * 1000)) мс")
+                st.trackSort = .title
+                t0 = Date()
+                for k in 0..<50 { st.sortAscending = k % 2 == 0; _ = st.visibleTracks.count }
+                print("50 пересортировок по названию: \(Int(Date().timeIntervalSince(t0) * 1000)) мс")
+                if let image {
+                    let img = await CoverThumb.load(image)
+                    let again = await CoverThumb.load(image)
+                    let px = img?.cgImage(forProposedRect: nil, context: nil, hints: nil).map { max($0.width, $0.height) } ?? 0
+                    ok("миниатюра обложки ≤ 200 px (\(px))", px > 0 && px <= 200)
+                    ok("вторая загрузка — та же картинка из кэша", img?.cgImage(forProposedRect: nil, context: nil, hints: nil) === again?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                }
+                exit(0)
+            }
+            return true
+        }
         if args.contains("--selftest-series") {
             SeriesSelfTest.run()
             exit(0)

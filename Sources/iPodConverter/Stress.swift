@@ -84,7 +84,7 @@ enum Stress {
 
         // 1. Треки
         store.section = .music
-        store.add([tracks])
+        await store.add([tracks]).value
         print("  добавлено треков: \(store.tracks.count)")
         while store.tracks.contains(where: { $0.state == .loading }) && Date().timeIntervalSince(started) < 900 { await sleep(0.5) }
         let failedT = store.tracks.filter { if case .failed = $0.state { return true } else { return false } }
@@ -93,7 +93,7 @@ enum Stress {
         await sleep(2); phase("простой после треков (2 с)")
 
         // 2. Видео
-        store.add([videos])
+        await store.add([videos]).value
         store.section = .videos
         print("  добавлено видео: \(store.items.count)")
         while store.items.contains(where: { $0.state == .loading }) && Date().timeIntervalSince(started) < 1800 { await sleep(0.5) }

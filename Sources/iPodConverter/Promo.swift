@@ -70,7 +70,7 @@ enum Promo {
         print("вкладки iPod: \(store.favoriteModels.map(\.rawValue)), подключены: \(IPodDetector.shared.devices.map { "\($0.model.rawValue)\($0.ambiguous ? "?" : "")" })")
 
         // Музыка
-        store.add([music])
+        await store.add([music]).value
         let deadline = Date().addingTimeInterval(60)
         while store.tracks.contains(where: { $0.state == .loading }) && Date() < deadline { await sleep(0.3) }
         await sleep(1.5)
@@ -89,7 +89,7 @@ enum Promo {
         snap(host, out.appendingPathComponent("1b-music-converted.png"))
 
         // Видео
-        store.add([videos])
+        await store.add([videos]).value
         store.section = .videos
         while store.items.contains(where: { $0.info == nil }) { await sleep(0.3) }
         await sleep(2.5)
