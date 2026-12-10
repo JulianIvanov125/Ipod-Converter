@@ -12,6 +12,8 @@ APP="build/iPod Converter.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/iPodConverter "$APP/Contents/MacOS/"
+# Без отладочных символов бинарник 8 → 3 МБ (символы нужны только отладчику; подпись ставится ниже).
+strip -rSTx "$APP/Contents/MacOS/iPodConverter" 2>/dev/null
 cp Info.plist "$APP/Contents/"
 [ -f AppIcon.icns ] && cp AppIcon.icns "$APP/Contents/Resources/"
 # Лицензии (GPL-3.0 приложения и компоненты ffmpeg: x264, LAME, mpg123, dav1d) — вместе с бинарниками.
