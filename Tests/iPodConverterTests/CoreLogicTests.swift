@@ -377,3 +377,64 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
         #expect(ep.contains("title=Lost S02E05"))
     }
 }
+
+// MARK: - Клип или сериал
+
+@Suite struct ClipVersusSeriesTests {
+    /// Папка с пустыми файлами: классификатору нужны только имена соседей.
+    private func folder(_ names: [String]) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("clips-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for n in names { FileManager.default.createFile(atPath: dir.appendingPathComponent(n).path, contents: Data()) }
+        return dir
+    }
+
+    @Test func downloadCounterIsNotAnEpisode() throws {
+        // 4K Video Downloader: повторная загрузка получает « - 01», « - 02».
+        let dir = try folder(["Lana Del Rey - 'Serial Killer' Front Row.mp4",
+                              "Lana Del Rey - 'Serial Killer' Front Row - 01.mp4",
+                              "Lana Del Rey - 'Serial Killer' Front Row - 02.mp4",
+                              "BLACKPINK - ‘Pretty Savage’ 1011 SBS Inkigayo.mp4",
+                              "BLACKPINK - ‘Pretty Savage’ 1011 SBS Inkigayo - 01.mp4"])
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for n in ["Lana Del Rey - 'Serial Killer' Front Row - 02.mp4", "BLACKPINK - ‘Pretty Savage’ 1011 SBS Inkigayo - 01.mp4"] {
+            let m = VideoClassifier.guess(url: dir.appendingPathComponent(n), info: media(duration: 200))
+            #expect(m.category == .musicVideo, "\(n): \(m)")
+        }
+        let lana = VideoClassifier.guess(url: dir.appendingPathComponent("Lana Del Rey - 'Serial Killer' Front Row - 01.mp4"),
+                                         info: media(duration: 200))
+        #expect(lana.artist == "Lana Del Rey")
+        #expect(lana.title == "'Serial Killer' Front Row")
+    }
+
+    @Test func clipMarkerBeatsBareNumber() throws {
+        // Оригинала рядом нет, но по имени видно, что это клип.
+        let dir = try folder(["Sabrina Carpenter - Espresso (Official Video) - 01.mp4"])
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let m = VideoClassifier.guess(url: dir.appendingPathComponent("Sabrina Carpenter - Espresso (Official Video) - 01.mp4"),
+                                      info: media(duration: 180))
+        #expect(m.category == .musicVideo)
+        #expect(m.artist == "Sabrina Carpenter")
+    }
+
+    @Test func markedClipWithoutArtistIsNotAFilm() throws {
+        let dir = try folder(["7 rings (Official Video).mp4", "Inception 2010 1080p.mkv"])
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let clip = VideoClassifier.guess(url: dir.appendingPathComponent("7 rings (Official Video).mp4"), info: media(duration: 185))
+        #expect(clip.category == .musicVideo && clip.title == "7 rings")
+        let film = VideoClassifier.guess(url: dir.appendingPathComponent("Inception 2010 1080p.mkv"), info: media(duration: 8880))
+        #expect(film.category == .film && film.year == "2010")
+    }
+
+    @Test func animeEpisodesStaySeries() throws {
+        let dir = try folder(["Naruto - 05 [1080p].mkv", "Boruto - 01.mkv", "Boruto - 02.mkv"])
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let a = VideoClassifier.guess(url: dir.appendingPathComponent("Naruto - 05 [1080p].mkv"), info: media(duration: 1400))
+        #expect(a.category == .serial && a.episode == 5)
+        let b = VideoClassifier.guess(url: dir.appendingPathComponent("Boruto - 02.mkv"), info: media(duration: 1400))
+        #expect(b.category == .serial && b.show == "Boruto" && b.episode == 2)
+        // Явная серия в имени клипом не становится, даже с «feat.».
+        let c = VideoClassifier.guess(url: dir.appendingPathComponent("Show feat. Guest S01E03.mkv"), info: media(duration: 600))
+        #expect(c.category == .serial && c.episode == 3)
+    }
+}

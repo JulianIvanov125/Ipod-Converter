@@ -42,7 +42,10 @@ struct EpisodeGuess: Equatable {
 /// «серия 2 - 1 сезон», «сезон один», «перший сезон», «S1 - 05», «Show - 05 [1080p]»,
 /// а также сезон из имени папки («Season 2», «Сезон 2», «S02») и шоу из папки уровнем выше.
 enum SeriesParser {
-    static func parse(fileName: String, parentFolder: String?, grandparentFolder: String?) -> EpisodeGuess? {
+    /// `looseNumbers: false` — не считать серией голый номер («Show - 05», «Show [252]»):
+    /// у клипов это счётчик повторных загрузок («Clip - 01.mp4»), а не серия.
+    static func parse(fileName: String, parentFolder: String?, grandparentFolder: String?,
+                      looseNumbers: Bool = true) -> EpisodeGuess? {
         let name = normalize(fileName)
 
         var season: (value: Int, range: NSRange)?
@@ -59,7 +62,7 @@ enum SeriesParser {
             season = (s, m.range); episode = (e, m.range)
         } else {
             season = findSeason(in: name)
-            episode = findEpisode(in: name, after: season?.range)
+            episode = findEpisode(in: name, after: season?.range, loose: looseNumbers)
         }
 
         // Сезон из папки, если в имени его нет.
@@ -128,7 +131,7 @@ enum SeriesParser {
         return nil
     }
 
-    private static func findEpisode(in s: String, after seasonRange: NSRange?) -> (value: Int, range: NSRange)? {
+    private static func findEpisode(in s: String, after seasonRange: NSRange?, loose: Bool = true) -> (value: Int, range: NSRange)? {
         let explicit = [
             #"(?<![\p{L}])(?:"# + episodeWord + #")[\s:#№\.\-]*"# + num + #"(?![\p{L}\d])"#,       // Episode 5, серия 5, ep05
             #"(?<![\p{L}\d])"# + num + ordSuffix + #"\s*(?:"# + episodeWord + #")(?![\p{L}])"#,  // 5 серия, first seria
@@ -148,6 +151,7 @@ enum SeriesParser {
                 return (e, NSRange(location: loc, length: m.range.length))
             }
         }
+        guard loose else { return nil }
         // Аниме-стиль «Show - 05 [1080p]» / «Show - 05 - Title» / «Show - 05v2»;
         // двойная серия «Show - 101-102 [720p]» — номер по первой.
         for m in matches(#"\s[\-–]\s(\d{1,3})(?:[\-–]\d{1,3}(?!\d))?(?=\s*(?:\[|\(|$|v\d|[\-–]\s))"#, in: s) {
@@ -259,8 +263,26 @@ enum VideoClassifier {
         return t.trimmingCharacters(in: .whitespaces)
     }
 
+    /// Признаки клипа в имени: «Official Video», «Music Video», «Lyric Video», «Live Lounge», «feat.».
+    static func hasClipMarker(_ s: String) -> Bool {
+        let p = #"(?i)\b(official\s+(music\s+)?video|music\s+video|lyrics?\s+video|official\s+audio|visuali[sz]er|live\s+lounge|mv)\b|\b(feat|ft)\.?\s"#
+        return s.range(of: p, options: .regularExpression) != nil
+    }
+
+    /// 4K Video Downloader и браузеры нумеруют повторные загрузки: «Clip.mp4» → «Clip - 01.mp4».
+    /// Если рядом лежит файл без этого хвоста, хвост — счётчик, а не номер серии.
+    static func stripCopyCounter(_ base: String, in folder: URL) -> String {
+        guard let r = base.range(of: #"\s[\-–]\s\d{1,2}$"#, options: .regularExpression) else { return base }
+        let stem = String(base[..<r.lowerBound]).precomposedStringWithCanonicalMapping
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return base }
+        let hasOriginal = names.contains {
+            stripConverterSuffix(($0 as NSString).deletingPathExtension).precomposedStringWithCanonicalMapping == stem
+        }
+        return hasOriginal ? stem : base
+    }
+
     static func guess(url: URL, info: MediaInfo) -> VideoMeta {
-        let base = stripConverterSuffix(url.deletingPathExtension().lastPathComponent)
+        var base = stripConverterSuffix(url.deletingPathExtension().lastPathComponent)
         let parent = url.deletingLastPathComponent().lastPathComponent
         let grand = url.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
         let tags = info.tags
@@ -272,8 +294,11 @@ enum VideoClassifier {
             return VideoMeta(category: .serial, title: tags["title"] ?? "", show: show,
                              season: Int(tags["season_number"] ?? "") ?? 1, episode: ep)
         }
-        // 2. Имя файла / папки.
-        if let g = SeriesParser.parse(fileName: base, parentFolder: parent, grandparentFolder: grand) {
+        // 2. Имя файла / папки. Голый номер («Clip - 01») серией не считаем, если это
+        //    счётчик повторной загрузки или по имени видно, что это клип.
+        base = stripCopyCounter(base, in: url.deletingLastPathComponent())
+        let loose = !(hasClipMarker(base) && info.duration > 0 && info.duration < 15 * 60)
+        if let g = SeriesParser.parse(fileName: base, parentFolder: parent, grandparentFolder: grand, looseNumbers: loose) {
             return VideoMeta(category: .serial, title: g.title ?? "", show: g.show, season: g.season, episode: g.episode)
         }
         // 3. Клип: есть артист в тегах или «Артист - Песня» и короче 15 минут.
@@ -289,6 +314,10 @@ enum VideoClassifier {
             return VideoMeta(category: .musicVideo,
                              title: String(dashSource[dash.upperBound...]).trimmingCharacters(in: .whitespaces),
                              artist: String(dashSource[..<dash.lowerBound]).trimmingCharacters(in: .whitespaces))
+        }
+        // «7 rings (Official Video)»: исполнителя в имени нет, но это клип, а не фильм.
+        if !loose {
+            return VideoMeta(category: .musicVideo, title: titleTag ?? cleaned)
         }
         // 4. Фильм: название до года, год отдельно.
         var title = titleTag ?? cleaned
