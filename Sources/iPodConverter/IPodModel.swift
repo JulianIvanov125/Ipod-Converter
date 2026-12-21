@@ -199,8 +199,9 @@ struct EncodeSettings: Equatable {
         let sw = max(info.displayWidth, 2), sh = max(info.displayHeight, 2)
         let scale = min(Double(w) / Double(sw), Double(h) / Double(sh), 1.0)
         let step = safeDecoder ? 16 : 2
-        let ow = Int((Double(sw) * scale) / Double(step)) * step
-        let oh = Int((Double(sh) * scale) / Double(step)) * step
+        // Сначала до целого пикселя: 638 × (320/638) = 319,99…, без округления вышло бы 304 вместо 320.
+        let ow = Int((Double(sw) * scale).rounded()) / step * step
+        let oh = Int((Double(sh) * scale).rounded()) / step * step
         return (max(ow, step), max(oh, step))
     }
 

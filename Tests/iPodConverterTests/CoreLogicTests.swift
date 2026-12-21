@@ -68,6 +68,7 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
         }
         #expect(s.outputSize(for: media(w: 1920, h: 1080)) == (320, 176))
         #expect(s.outputSize(for: media(w: 640, h: 480)) == (320, 240))
+        #expect(s.outputSize(for: media(w: 638, h: 360)) == (320, 176), "319.99 px must not round down to 304")
         // Свой размер в «Выходе» — обычный режим
         var o = VideoOverride(); o.resolution = .hd720
         #expect(!o.apply(to: s).safeDecoder)
