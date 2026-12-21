@@ -191,21 +191,23 @@ enum FFmpeg {
         let audioMap = preparedAudio != nil ? "\(audioInput):a:0"
             : (info.audioStreamIndex.map { "0:\($0)" } ?? "0:a:0?")
         let deinterlace = info.interlaced ? "yadif," : ""
+        // 5G/5.5G: после уменьшения до 320 — лёгкая резкость по яркости, иначе на экране iPod мыльно.
+        let sharpen = model.safeDecoder ? "unsharp=5:5:0.5:5:5:0," : ""
         args += [
             "-map", "0:V:0", "-map", audioMap,
             "-map_metadata", "0", "-map_chapters", "-1", "-sn", "-dn",
             // Все параметры видео — только для потока v:0, чтобы не задеть обложку.
-            "-filter:v:0", "\(deinterlace)scale=\(size.w):\(size.h):flags=lanczos,setsar=1,format=yuv420p",
+            "-filter:v:0", "\(deinterlace)scale=\(size.w):\(size.h):flags=lanczos,\(sharpen)setsar=1,format=yuv420p",
             "-fpsmax:v:0", "\(model.fpsMax)",
         ]
         switch model.codec {
         case .h264 where model.safeDecoder && hasVideoToolboxH264:
             // iPod 5G/5.5G: кодер Apple — единственный вариант H.264, который на 5.5G играл без артефактов.
             // allow_sw: на Mac без аппаратного кодера (VM) — программный кодер Apple.
+            // Постоянный битрейт: с -maxrate кодер Apple берёт лишь ~70% потолка. CBR 640 даёт на ~19% больше данных
+            // на кадр; секундные всплески до ~860 кбит/с декодер 5.5G держит (проверено на устройстве).
             args += ["-c:v:0", "h264_videotoolbox", "-profile:v:0", model.profile, "-level:v:0", model.level,
-                     "-b:v:0", "\(model.videoKbps)k",
-                     "-maxrate:v:0", "\(model.maxrateKbps)k",
-                     "-bufsize:v:0", "\(model.bufsizeKbps)k",
+                     "-b:v:0", "\(model.videoKbps)k", "-constant_bit_rate:v:0", "1",
                      "-g:v:0", "48", "-allow_sw:v:0", "1"]
         case .h264:
             args += ["-c:v:0", "libx264", "-profile:v:0", model.profile]

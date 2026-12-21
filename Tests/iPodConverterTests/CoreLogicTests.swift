@@ -321,13 +321,17 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
         let a = args(.classic55G)
         #expect(value(a, after: "-profile:v:0") == "baseline")
         #expect(value(a, after: "-level:v:0") == "1.3")
-        #expect(value(a, after: "-maxrate:v:0") == "768k")
-        #expect(value(a, after: "-bufsize:v:0") == "768k")
         #expect(value(a, after: "-g:v:0") == "48")
         #expect(value(a, after: "-filter:v:0")?.contains("scale=320:176") == true)
+        #expect(value(a, after: "-filter:v:0")?.contains("unsharp=") == true)
         if FFmpeg.hasVideoToolboxH264 {
             #expect(value(a, after: "-c:v:0") == "h264_videotoolbox")
+            #expect(value(a, after: "-b:v:0") == "640k")
+            #expect(value(a, after: "-constant_bit_rate:v:0") == "1")
+            #expect(!a.contains("-maxrate:v:0"))
         } else {
+            #expect(value(a, after: "-maxrate:v:0") == "768k")
+            #expect(value(a, after: "-bufsize:v:0") == "768k")
             #expect(value(a, after: "-c:v:0") == "libx264")
             #expect(value(a, after: "-x264-params:v:0")?.contains("p8x8") == true)
         }
