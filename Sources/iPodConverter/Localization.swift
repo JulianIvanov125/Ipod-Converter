@@ -299,10 +299,10 @@ enum L {
           "5G і 5.5G не адрозніць аўтаматычна — выберыце мадэль кнопкай ⌄ побач з назвай.")
     }
     static var chooseModelHelp: String {
-        t("Which iPod is it: 5G or 5.5G? 5.5G can play video up to 640×480 (Maximum quality).",
-          "Какой это iPod: 5G или 5.5G? 5.5G показывает видео до 640×480 (качество «Максимум»).",
-          "Який це iPod: 5G чи 5.5G? 5.5G показує відео до 640×480 (якість «Максимум»).",
-          "Які гэта iPod: 5G ці 5.5G? 5.5G паказвае відэа да 640×480 (якасць «Максімум»).")
+        t("Which iPod is it: 5G or 5.5G? The 5.5G was sold from late 2006 and has a brighter screen.",
+          "Какой это iPod: 5G или 5.5G? 5.5G продавался с конца 2006 года, у него экран ярче.",
+          "Який це iPod: 5G чи 5.5G? 5.5G продавався з кінця 2006 року, у нього яскравіший екран.",
+          "Які гэта iPod: 5G ці 5.5G? 5.5G прадаваўся з канца 2006 года, у яго ярчэйшы экран.")
     }
     static func thisIs(_ m: String) -> String { t("This is \(m)", "Это \(m)", "Це \(m)", "Гэта \(m)") }
     static var noIPodTitle: String { t("Choose your iPod", "Выберите iPod", "Виберіть iPod", "Выберыце iPod") }

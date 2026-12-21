@@ -128,7 +128,7 @@ enum MCPServer {
                  ["paths": paths, "model": model,
                   "add_to_library": ["type": "boolean", "description": "Add results to Music/TV. Default: the app's setting."],
                   "playlist": ["type": "string", "description": "Also put tracks into this Music playlist (created if missing)."],
-                  "max_quality": ["type": "boolean", "description": "Videos: use the iPod's Maximum preset (e.g. 640×480 on iPod 5.5G, 720×480 on nano 7) instead of Standard. Default: the app's setting."]],
+                  "max_quality": ["type": "boolean", "description": "Videos: use the iPod's Maximum preset (e.g. 720×480 on nano 7, 640×480 on iPod classic) instead of Standard. Default: the app's setting."]],
                  ["paths"], readOnly: false),
             tool("fill_tags", "Fill missing tags",
                  "Looks up missing tags (album, year, genre, track number, cover) in the Apple Music catalog and writes them into the original files without re-encoding. Existing tags are never overwritten; a file is replaced only after a check.",

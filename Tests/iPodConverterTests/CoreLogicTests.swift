@@ -36,8 +36,9 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
         }
         #expect(IPodModel.nano7.settings(max: true).w == 720)
         #expect(IPodModel.nano7.settings(max: true).profile == "main")
-        #expect(IPodModel.classic55G.settings(max: true).profile == "baseline")
+        #expect(IPodModel.nano5.settings(max: true).profile == "baseline")
         #expect(IPodModel.classic5G.supportsMax == false)
+        #expect(IPodModel.classic55G.supportsMax == false, "640 artefacts on a real 5.5G")
     }
 
     @Test func bitrateLimitsAreConsistent() {
@@ -52,6 +53,24 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
         // 5G/5.5G: Baseline Level 1.3, не выше 768 кбит/с (спецификация Apple)
         let s5 = IPodModel.classic5G.settings(max: false)
         #expect(s5.level == "1.3" && s5.maxrateKbps <= 768)
+        // Буфер не больше потолка: иначе на склейках за секунду уходит до 2× потолка — декодер 5.5G сбоит.
+        #expect(s5.bufsizeKbps <= s5.maxrateKbps && s5.safeDecoder)
+        #expect(IPodModel.classic55G.settings(max: false) == s5)
+        #expect(!IPodModel.nano7.settings(max: false).safeDecoder)
+    }
+
+    @Test func safeDecoderSizesAreMultiplesOf16() {
+        let s = IPodModel.classic55G.settings(max: false)
+        for (w, h) in [(1920, 1080), (1280, 720), (640, 480), (1080, 1920), (720, 576), (333, 211)] {
+            let o = s.outputSize(for: media(w: w, h: h))
+            #expect(o.w % 16 == 0 && o.h % 16 == 0, "\(w)×\(h) → \(o.w)×\(o.h)")
+            #expect(o.w <= 320 && o.h <= 240)
+        }
+        #expect(s.outputSize(for: media(w: 1920, h: 1080)) == (320, 176))
+        #expect(s.outputSize(for: media(w: 640, h: 480)) == (320, 240))
+        // Свой размер в «Выходе» — обычный режим
+        var o = VideoOverride(); o.resolution = .hd720
+        #expect(!o.apply(to: s).safeDecoder)
     }
 
     @Test func cappedBitrateFollowsSource() {
@@ -287,14 +306,32 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
     }
 
     @Test func h264ProfileLevelAndRateLimits() {
-        let a = args(.classic5G)
+        let a = args(.nano5)
         #expect(value(a, after: "-c:v:0") == "libx264")
+        #expect(value(a, after: "-profile:v:0") == "baseline")
+        #expect(value(a, after: "-level:v:0") == "3.0")
+        #expect(value(a, after: "-refs:v:0") == "1", "Baseline: single reference frame for old iPods")
+        #expect(!a.contains("-x264-params:v:0"))
+        #expect(a.last == "/out/clip.m4v")
+        #expect(value(a, after: "-f") == "ipod")
+    }
+
+    @Test func classic5GUsesSafeDecoderPath() {
+        let a = args(.classic55G)
         #expect(value(a, after: "-profile:v:0") == "baseline")
         #expect(value(a, after: "-level:v:0") == "1.3")
         #expect(value(a, after: "-maxrate:v:0") == "768k")
-        #expect(value(a, after: "-refs:v:0") == "1", "Baseline: single reference frame for old iPods")
-        #expect(a.last == "/out/clip.m4v")
-        #expect(value(a, after: "-f") == "ipod")
+        #expect(value(a, after: "-bufsize:v:0") == "768k")
+        #expect(value(a, after: "-g:v:0") == "48")
+        #expect(value(a, after: "-filter:v:0")?.contains("scale=320:176") == true)
+        if FFmpeg.hasVideoToolboxH264 {
+            #expect(value(a, after: "-c:v:0") == "h264_videotoolbox")
+        } else {
+            #expect(value(a, after: "-c:v:0") == "libx264")
+            #expect(value(a, after: "-x264-params:v:0")?.contains("p8x8") == true)
+        }
+        #expect(value(a, after: "-ar") == "44100")
+        #expect(value(a, after: "-filter:a:0")?.contains("limit=0.708") == true)
     }
 
     @Test func nano7MaximumIsMainWithoutRefsLimit() {

@@ -58,9 +58,11 @@ enum IPodModel: String, CaseIterable, Identifiable {
     /// Есть ли режим «Максимум» 640×480. Экран всё равно 320×240, но картинка резче
     /// (iPod сам уменьшает кадр) и годится для TV-выхода.
     /// У iPod 5G (2005) 640×480 в спецификации нет — только 320×240, Level 1.3.
+    /// У 5.5G 640×480 по спецификации есть, но на живом 5.5G все варианты 640 (VBV 1500/2000, 1200/1200,
+    /// 1500/1000) давали артефакты декодера — поэтому «Максимума» нет и у него.
     var supportsMax: Bool {
         switch self {
-        case .classic55G, .classic6G, .classic65G, .classic7G, .nano3, .nano4, .nano5, .nano7: true
+        case .classic6G, .classic65G, .classic7G, .nano3, .nano4, .nano5, .nano7: true
         default: false
         }
     }
@@ -86,7 +88,7 @@ enum IPodModel: String, CaseIterable, Identifiable {
                 return EncodeSettings(w: 640, h: 480, profile: "baseline", level: "3.0",
                                       videoKbps: 2300, maxrateKbps: 2500, bufsizeKbps: 3000, isMax: true)
             default:
-                // 5.5G и nano 3–5: до 1.5 Мбит/с, 640×480, Low-Complexity Baseline
+                // nano 3–5: до 1.5 Мбит/с, 640×480, Low-Complexity Baseline
                 // (как пресет HandBrake «iPod Legacy»: VBV 1500/2000).
                 return EncodeSettings(w: 640, h: 480, profile: "baseline", level: "3.0",
                                       videoKbps: 1400, maxrateKbps: 1500, bufsizeKbps: 2000, isMax: true)
@@ -95,8 +97,17 @@ enum IPodModel: String, CaseIterable, Identifiable {
         switch self {
         case .classic5G, .classic55G:
             // 5G и 5.5G: H.264 до 768 кбит/с, 320×240, Baseline до Level 1.3.
-            return .init(w: 320, h: 240, profile: "baseline", level: "1.3",
-                         videoKbps: 740, maxrateKbps: 768, bufsizeKbps: 1536, isMax: false)
+            // Декодер у них капризный: x264 с буфером 1536 (до ~1,5 Мбит за секунду на склейках) и кадром 320×180
+            // давал на 5.5G артефакты. Чисто играет кодер Apple, кадр кратен 16, буфер = потолку
+            // (проверено на устройстве, см. safeDecoder).
+            var s = EncodeSettings(w: 320, h: 240, profile: "baseline", level: "1.3",
+                                   videoKbps: 600, maxrateKbps: 768, bufsizeKbps: 768, isMax: false)
+            s.safeDecoder = true
+            // 44,1 кГц — как у почти всех исходников (без пересчёта); пик с запасом −2,5 дБ: AAC «выстреливает»
+            // поверх ограничителя на −1 дБ (было +0,2 дБ на громком клипе — iPod это обрезает, слышен треск).
+            s.audioRate = 44100
+            s.audioFilter = "volume=-2.5dB,alimiter=limit=0.708:level=false"
+            return s
         case .classic6G, .classic65G, .classic7G, .nano3, .nano4:
             return .init(w: 320, h: 240, profile: "baseline", level: "3.0",
                          videoKbps: 740, maxrateKbps: 768, bufsizeKbps: 1536, isMax: false)
@@ -151,6 +162,12 @@ struct EncodeSettings: Equatable {
     var isCustom = false
     /// Частота кадров не выше (iPod — 30).
     var fpsMax = 30
+    /// Видео для старых декодеров (iPod 5G/5.5G): кодер Apple (h264_videotoolbox), а без него — x264 без
+    /// режимов, которые их декодер путает; стороны кадра кратны 16 (без обрезки кадра в потоке), ключевой
+    /// кадр каждые 2 с — сбой декодера не тянется дольше.
+    var safeDecoder = false
+    /// Фильтр звука перед AAC: ограничитель пиков, чтобы iPod не обрезал перегруз (треск).
+    var audioFilter = "alimiter=limit=0.891:level=false"
 
     var codecLabel: String { codec == .h264 ? "H.264 \(profileName)" : "HEVC" }
 
@@ -181,9 +198,10 @@ struct EncodeSettings: Equatable {
     func outputSize(for info: MediaInfo) -> (w: Int, h: Int) {
         let sw = max(info.displayWidth, 2), sh = max(info.displayHeight, 2)
         let scale = min(Double(w) / Double(sw), Double(h) / Double(sh), 1.0)
-        let ow = Int((Double(sw) * scale) / 2) * 2
-        let oh = Int((Double(sh) * scale) / 2) * 2
-        return (max(ow, 2), max(oh, 2))
+        let step = safeDecoder ? 16 : 2
+        let ow = Int((Double(sw) * scale) / Double(step)) * step
+        let oh = Int((Double(sh) * scale) / Double(step)) * step
+        return (max(ow, step), max(oh, step))
     }
 
     /// Оценка размера: (видео + аудио битрейт) × длительность + ~2% на контейнер.

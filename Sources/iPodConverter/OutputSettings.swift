@@ -49,6 +49,7 @@ struct VideoOverride: Equatable {
         s.codec = codec
         if let box = resolution.box {
             s.w = box.w; s.h = box.h
+            s.safeDecoder = false   // свой размер — обычный x264 с профилем по размеру
             // Профиль H.264 — по размеру кадра: старые iPod — Baseline, HD — Main/High.
             if box.w * box.h <= 640 * 480 { s.profile = "baseline"; s.level = "3.0" }
             else if box.w * box.h <= 1280 * 720 { s.profile = "main"; s.level = "3.1" }

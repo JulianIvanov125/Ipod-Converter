@@ -273,18 +273,23 @@ extension FFmpeg {
 #endif
 
     /// Есть ли AAC-кодер Apple (AudioToolbox) — он звучит лучше встроенного в ffmpeg.
-    static let hasAudioToolboxAAC: Bool = {
-        guard let ffmpeg = tool("ffmpeg") else { return false }
+    static let hasAudioToolboxAAC: Bool = encoderList.contains("aac_at")
+    /// Есть ли H.264-кодер Apple (VideoToolbox) — только его вывод чисто играет на iPod 5G/5.5G.
+    static let hasVideoToolboxH264: Bool = encoderList.contains("h264_videotoolbox")
+
+    /// Вывод `ffmpeg -encoders` (пусто, если ffmpeg нет).
+    private static let encoderList: String = {
+        guard let ffmpeg = tool("ffmpeg") else { return "" }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: ffmpeg)
         p.arguments = ["-hide_banner", "-encoders"]
         let out = Pipe()
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return false }
+        guard (try? p.run()) != nil else { return "" }
         // Конец вывода = программа закончила; waitUntilExit не нужен (и бывает, что виснет).
         let data = out.fileHandleForReading.readDataToEndOfFile()
-        return String(decoding: data, as: UTF8.self).contains("aac_at")
+        return String(decoding: data, as: UTF8.self)
     }()
 
     static func audioArguments(input: URL, output: URL, info: AudioInfo, plan: AudioPlan, fetched: FetchedMeta? = nil) -> [String] {

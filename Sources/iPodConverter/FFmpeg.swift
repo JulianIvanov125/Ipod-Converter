@@ -199,6 +199,14 @@ enum FFmpeg {
             "-fpsmax:v:0", "\(model.fpsMax)",
         ]
         switch model.codec {
+        case .h264 where model.safeDecoder && hasVideoToolboxH264:
+            // iPod 5G/5.5G: кодер Apple — единственный вариант H.264, который на 5.5G играл без артефактов.
+            // allow_sw: на Mac без аппаратного кодера (VM) — программный кодер Apple.
+            args += ["-c:v:0", "h264_videotoolbox", "-profile:v:0", model.profile, "-level:v:0", model.level,
+                     "-b:v:0", "\(model.videoKbps)k",
+                     "-maxrate:v:0", "\(model.maxrateKbps)k",
+                     "-bufsize:v:0", "\(model.bufsizeKbps)k",
+                     "-g:v:0", "48", "-allow_sw:v:0", "1"]
         case .h264:
             args += ["-c:v:0", "libx264", "-profile:v:0", model.profile]
             if !model.level.isEmpty { args += ["-level:v:0", model.level] }
@@ -209,6 +217,12 @@ enum FFmpeg {
                      "-bufsize:v:0", "\(model.bufsizeKbps)k"]
             // Старые iPod: одна опорная рамка — самый совместимый вариант.
             if model.profile == "baseline" { args += ["-refs:v:0", "1"] }
+            if model.safeDecoder {
+                // Нет кодера Apple (Windows/Linux): x264 без разбиения P-блоков на 4×4, без AQ/mbtree/psy —
+                // ближе к тому, что ждёт декодер 5G/5.5G.
+                args += ["-g:v:0", "48", "-x264-params:v:0",
+                         "partitions=i4x4,p8x8:me=hex:subme=6:trellis=0:no-fast-pskip=1:mbtree=0:aq-mode=0:psy=0"]
+            }
         case .hevc:
             // HEVC — аппаратный кодер Mac; метка hvc1 нужна, чтобы файл открывали QuickTime и «Музыка».
             args += ["-c:v:0", "hevc_videotoolbox", "-tag:v:0", "hvc1", "-b:v:0", "\(model.videoKbps)k"]
@@ -223,7 +237,7 @@ enum FFmpeg {
             // Кодер Apple (AudioToolbox), если есть: встроенный AAC ffmpeg на громких клипах даёт пики до +4 дБ
             // выше нуля — iPod их обрезает, слышно «пшш/ксс». Ограничитель на −1 дБ оставляет запас.
             let enc = hasAudioToolboxAAC ? "aac_at" : "aac"
-            args += ["-filter:a:0", "alimiter=limit=0.891:level=false",
+            args += ["-filter:a:0", model.audioFilter,
                      "-c:a", enc, "-b:a", "\(model.audioKbps)k", "-ar", "\(model.audioRate)", "-ac", "2"]
         }
         if let meta { args += metadataArguments(meta, ipod: ipod) }
