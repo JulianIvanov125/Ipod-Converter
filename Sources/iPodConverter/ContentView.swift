@@ -14,16 +14,18 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if store.hasIPod {
+                // Ссылка доступна всегда — и в «Музыке», и в «Видео», и на пустом экране.
+                LinkDownloadBar(store: store)
+            }
             if !store.hasIPod {
                 // Ни одного iPod во вкладках — сначала выбрать, файлы добавлять нельзя.
                 NoIPodPlaceholder { showCatalog = true }
             } else if store.section == .music {
                 MusicSection(store: store, isTargeted: isTargeted)
             } else if store.items.isEmpty {
-                LinkDownloadBar(store: store)
                 DropPlaceholder(isTargeted: isTargeted, title: L.dropHere, subtitle: L.orClick) { store.openPanel() }
             } else {
-                LinkDownloadBar(store: store)
                 VideoToolbar(store: store)
                 ScrollView {
                     LazyVStack(spacing: 14) {
