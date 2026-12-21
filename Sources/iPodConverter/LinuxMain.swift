@@ -5,6 +5,7 @@ import Foundation
 ///   iPodConverter convert --ipod nano7 [--max] [--out ПАПКА] файлы-или-папки…
 ///   iPodConverter dups [--trash] файлы-или-папки…   (--trash — лишние копии в Корзину)
 ///   convert … --itunes — на Windows добавить готовые файлы в iTunes и в плейлист iPod
+///   iPodConverter download --ipod nano7 [--max] [--out ПАПКА] ссылки…   (YouTube и др. через yt-dlp)
 ///   iPodConverter models
 @main
 enum LinuxMain {
@@ -19,7 +20,7 @@ enum LinuxMain {
         // Движок для окна WinUI: команды в stdin, состояние в stdout (JSON-строки).
         if args.first == "serve" { EngineServer.run() }
         // Без команды или с путями к файлам («Открыть с помощью») — окно.
-        guard let cmd = args.first, ["convert", "dups", "models", "update", "version", "telemetry-test"].contains(cmd) else {
+        guard let cmd = args.first, ["convert", "dups", "download", "models", "update", "version", "telemetry-test"].contains(cmd) else {
             #if os(Windows)
             WindowsApp.run(files: args.map { URL(fileURLWithPath: $0) })
             #else
@@ -72,6 +73,46 @@ enum LinuxMain {
                 print("\(m.rawValue)\t\(m.title)\t\(s.w)×\(s.h)" + (m.supportsMax ? "\tmax \(m.settings(max: true).w)×\(m.settings(max: true).h)" : ""))
             }
             return 0
+        case "download":
+            // Ссылки → yt-dlp → конвертация под iPod с тегами и обложкой с сайта.
+            let engine = LinuxEngine(persist: false)
+            var links: [String] = []
+            var i = 0
+            while i < rest.count {
+                switch rest[i] {
+                case "--ipod":
+                    i += 1
+                    guard i < rest.count, let m = IPodModel(rawValue: rest[i]) else { print("Unknown iPod. Run: iPodConverter models"); return 2 }
+                    engine.model = m
+                case "--max": engine.maxQuality = true
+                case "--standard": engine.maxQuality = false
+                case "--out":
+                    i += 1
+                    guard i < rest.count else { return 2 }
+                    engine.outputRoot = URL(fileURLWithPath: rest[i])
+                default: links.append(rest[i])
+                }
+                i += 1
+            }
+            guard engine.download(links.joined(separator: " ")) > 0 else { print("No links given"); return 2 }
+            print("iPod: \(engine.model.title), downloads: \(engine.downloadsFolder.path)")
+            var last = ""
+            repeat {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                let s = engine.downloads.items.map { "\($0.title): \($0.phase)" }.joined(separator: "; ")
+                if s != last, !s.contains("downloading(0.") { print("  " + s); last = s }
+            } while engine.downloadWorkPending
+            var failed = 0
+            for d in engine.downloads.items {
+                if case .failed(let e) = d.phase { print("✗ \(d.link): \(e)"); failed += 1 }
+            }
+            for v in engine.videos {
+                let m = v.meta
+                print(line(v.url, v.state))
+                print("   \(m.map { "\($0.category)" } ?? "-") · \(m?.artist ?? "") — \(m?.title ?? "") · \(m?.year ?? "") · cover: \(v.cover?.lastPathComponent ?? "none")")
+                if case .failed = v.state { failed += 1 }
+            }
+            return failed == 0 ? 0 : 1
         case "convert", "dups":
             let engine = LinuxEngine(persist: false)   // флаги консоли не меняют настройки окна
             var paths: [URL] = []
@@ -139,7 +180,7 @@ enum LinuxMain {
             if toITunes { syncFailed = await addToITunes(engine) }
             return max(r.failed, failed) + syncFailed == 0 ? 0 : 1
         default:
-            print("Commands: convert, dups, models, update, version")
+            print("Commands: convert, dups, download, models, update, version")
             return 2
         }
     }

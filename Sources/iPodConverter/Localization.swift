@@ -885,3 +885,26 @@ enum L {
     static var close: String { t("Close", "Закрыть", "Закрити", "Закрыць") }
     static var updNotifyBody: String { t("Click to update — no need to download the DMG again.", "Нажмите, чтобы обновить — скачивать DMG заново не нужно.", "Натисніть, щоб оновити — завантажувати DMG знову не потрібно.", "Націсніце, каб абнавіць — спампоўваць DMG нанова не трэба.") }
 }
+
+// MARK: - Загрузка по ссылке (yt-dlp)
+
+extension L {
+    static var dlPlaceholder: String { t("Paste a YouTube link — a video or a playlist", "Вставьте ссылку на YouTube — ролик или плейлист", "Вставте посилання на YouTube — ролик або плейлист", "Устаўце спасылку на YouTube — ролік або плэйліст") }
+    static var dlButton: String { t("Download", "Скачать", "Завантажити", "Спампаваць") }
+    static var dlHelp: String { t("Downloads the video with yt-dlp, then converts it for the selected iPod with title, artist and cover from YouTube. Download only videos you have the right to keep.",
+                                  "Скачивает ролик через yt-dlp и сразу конвертирует под выбранный iPod: название, исполнитель и обложка — с YouTube. Скачивайте только то, что вам можно сохранять.",
+                                  "Завантажує ролик через yt-dlp і одразу конвертує під обраний iPod: назва, виконавець і обкладинка — з YouTube. Завантажуйте лише те, що вам можна зберігати.",
+                                  "Спампоўвае ролік праз yt-dlp і адразу канвертуе пад абраны iPod: назва, выканаўца і вокладка — з YouTube. Спампоўвайце толькі тое, што вам можна захоўваць.") }
+    static var dlWaiting: String { t("Waiting…", "Ждёт…", "Чекає…", "Чакае…") }
+    static var dlInstalling: String { t("Getting yt-dlp (first time only)…", "Загружаю yt-dlp (только в первый раз)…", "Завантажую yt-dlp (лише вперше)…", "Загружаю yt-dlp (толькі ўпершыню)…") }
+    static func dlProgress(_ p: Int) -> String { t("Downloading \(p)%", "Скачивание \(p)%", "Завантаження \(p)%", "Спампоўванне \(p)%") }
+    static func dlItem(_ i: Int, _ n: Int) -> String { t("\(i) of \(n)", "\(i) из \(n)", "\(i) з \(n)", "\(i) з \(n)") }
+    static func dlDone(_ n: Int) -> String { t("Downloaded: \(n)", "Скачано: \(n)", "Завантажено: \(n)", "Спампавана: \(n)") }
+    static var dlCancelled: String { t("Cancelled", "Отменено", "Скасовано", "Скасавана") }
+    static var dlFailed: String { t("Download failed", "Не удалось скачать", "Не вдалося завантажити", "Не ўдалося спампаваць") }
+    static var dlClear: String { t("Clear finished", "Убрать готовые", "Прибрати готові", "Прыбраць гатовыя") }
+    static var dlUnsupported: String { t("Downloading by link isn't available on this system yet", "Загрузка по ссылке на этой системе пока недоступна", "Завантаження за посиланням у цій системі поки недоступне", "Спампоўванне па спасылцы ў гэтай сістэме пакуль недаступна") }
+    static var dlChecksum: String { t("yt-dlp download is damaged (checksum mismatch)", "Скачанный yt-dlp повреждён (не сошлась контрольная сумма)", "Завантажений yt-dlp пошкоджено (не збіглася контрольна сума)", "Спампаваны yt-dlp пашкоджаны (не супала кантрольная сума)") }
+    static func dlInstallFailed(_ e: String) -> String { t("Couldn't get yt-dlp: \(e)", "Не удалось загрузить yt-dlp: \(e)", "Не вдалося завантажити yt-dlp: \(e)", "Не ўдалося загрузіць yt-dlp: \(e)") }
+    static var dlNotLink: String { t("That doesn't look like a link", "Это не похоже на ссылку", "Це не схоже на посилання", "Гэта не падобна на спасылку") }
+}

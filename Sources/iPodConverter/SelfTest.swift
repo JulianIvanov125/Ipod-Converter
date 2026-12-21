@@ -375,6 +375,47 @@ enum SelfTest {
             }
             return true
         }
+        // --selftest-download <папка> <ссылка> [--no-music]: ссылка → yt-dlp → список видео → конвертация → «Музыка».
+        // Настройки приложения возвращаются как были.
+        if let i = args.firstIndex(of: "--selftest-download"), args.count > i + 2 {
+            let root = URL(fileURLWithPath: args[i + 1])
+            let link = args[i + 2]
+            let domain = Bundle.main.bundleIdentifier ?? "local.ipodconverter"
+            let saved = UserDefaults.standard.persistentDomain(forName: domain) ?? [:]
+            UserDefaults.standard.set(root.path, forKey: "rootFolder")
+            UserDefaults.standard.set(true, forKey: "rootChosen")
+            Task { @MainActor in
+                let st = Store()
+                st.addToMusic = !args.contains("--no-music")
+                print("iPod: \(st.model.title), в «Музыку»: \(st.addToMusic), yt-dlp: \(YTDLP.locate() ?? "нет — будет загружен")")
+                let n = st.download(link)
+                print("ссылок принято: \(n)")
+                let t0 = Date()
+                var last = ""
+                while true {
+                    let d = st.downloads.items.map { "\($0.title): \($0.phase)" }.joined(separator: "; ")
+                    if d != last, !d.contains("downloading(0.") || Int(Date().timeIntervalSince(t0)) % 5 == 0 { print("  " + d); last = d }
+                    let musicPending = st.addToMusic && st.items.contains { if case .done = $0.state { return $0.musicStatus == nil || $0.musicStatus?.text == L.addingToMusic || $0.musicStatus?.text == L.addingToTV } else { return false } }
+                    let loading = st.items.contains { $0.state == .loading }
+                    if !st.downloads.isBusy, !st.isVideoBusy, !musicPending, !loading, Date().timeIntervalSince(t0) > 2 { break }
+                    if Date().timeIntervalSince(t0) > 900 { print("таймаут"); break }
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                }
+                for d in st.downloads.items { print("загрузка: \(d.link) → \(d.phase)") }
+                for v in st.items {
+                    let m = v.meta
+                    print("видео: \(v.url.lastPathComponent)")
+                    print("  категория: \(m.map { "\($0.category)" } ?? "-"), название: \(m?.title ?? "-"), исполнитель: \(m?.artist ?? "-"), год: \(m?.year ?? "-")")
+                    print("  обложка с сайта: \(v.online?.cover?.lastPathComponent ?? "нет"), миниатюра: \(v.thumbnail != nil)")
+                    print("  состояние: \(v.state)")
+                    if let s = v.musicStatus { print("  «Музыка»: \(s.text) (\(s.ok ? "ок" : "ошибка"))") }
+                }
+                print("за \(String(format: "%.1f", Date().timeIntervalSince(t0))) с")
+                UserDefaults.standard.setPersistentDomain(saved, forName: domain)
+                exit(0)
+            }
+            return true
+        }
         if let i = args.firstIndex(of: "--selftest-batch"), args.count > i + 2 {
             // Пачка видео через очередь: сколько идёт одновременно, как растёт общий прогресс.
             // Пишет только во временную папку, в «Музыку» не добавляет; настройки возвращаются как были.

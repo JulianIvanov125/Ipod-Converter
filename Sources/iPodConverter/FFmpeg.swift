@@ -301,7 +301,7 @@ enum FFmpeg {
         switch m.category {
         case .musicVideo:
             return md("media_type", "6") + md("title", m.title) + md("artist", m.artist)
-                + (ipod.map { md("album", $0) } ?? [])
+                + (ipod.map { md("album", $0) } ?? []) + (m.year.isEmpty ? [] : md("date", m.year))
         case .film:
             var a = md("media_type", "9") + md("title", m.title)
             if !m.year.isEmpty { a += md("date", m.year) }

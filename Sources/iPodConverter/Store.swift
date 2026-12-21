@@ -32,6 +32,8 @@ final class VideoItem: Identifiable {
     var meta: VideoMeta?
     /// JPEG-превью во временной папке — вшивается в готовый файл как обложка.
     @ObservationIgnored private var coverFile: URL?
+    /// Скачано по ссылке: метаданные и обложка с сайта (теги и обложка берутся отсюда, а не из имени файла).
+    @ObservationIgnored var online: OnlineVideo?
     /// iPod открытой вкладки — для него показываем состояние карточки.
     var viewModel: IPodModel?
     /// Анализ файла — общий для всех iPod: загрузка / готово / не читается.
@@ -106,9 +108,13 @@ final class VideoItem: Identifiable {
             let u = url
             let guess = await Task.detached(priority: .utility) { VideoClassifier.guess(url: u, info: info) }.value
             self.info = info
-            meta = guess
+            meta = online.map { OnlineMeta.meta($0.info) } ?? guess
             base = .ready
-            if let jpeg = await FFmpeg.preview(url, info: info) {
+            // Обложка с сайта (превью ролика) — вместо кадра из видео.
+            if let cover = online?.cover, let img = NSImage(contentsOf: cover) {
+                thumbnail = img
+                coverFile = cover
+            } else if let jpeg = await FFmpeg.preview(url, info: info) {
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent("iPodConverter", isDirectory: true)
                     .appendingPathComponent("\(id.uuidString).jpg")
                 let (image, saved) = await Task.detached(priority: .utility) { () -> (NSImage?, Bool) in
@@ -202,7 +208,9 @@ final class VideoItem: Identifiable {
                     if let meta, inTV {
                         try await MusicLibrary.addToTV(output, playlist: model.playlistName, meta: meta)
                     } else {
-                        try await MusicLibrary.add(output, playlist: model.playlistName, name: meta?.title ?? "", artist: meta?.artist ?? "")
+                        // Скачанным по ссылке ставим обложку и в самой «Музыке» — она видна сразу, не только в файле.
+                        try await MusicLibrary.add(output, playlist: model.playlistName, name: meta?.title ?? "", artist: meta?.artist ?? "",
+                                                   cover: online != nil ? coverFile : nil)
                     }
                     musicBy[model] = (inTV ? L.inTV(model.playlistName) : L.inMusic(model.playlistName), true)
                     self.notify(
@@ -255,6 +263,9 @@ final class Store {
     enum MusicScope: String { case all, selected, duplicates }
 
     var items: [VideoItem] = []
+    /// Загрузки по ссылкам (yt-dlp). downloadTick меняется на каждое событие — окно перерисовывается.
+    @ObservationIgnored let downloads = OnlineDownloads()
+    private(set) var downloadTick = 0
     var tracks: [TrackItem] = []
     var section: Section
     var musicScope: MusicScope = .all
@@ -596,6 +607,8 @@ final class Store {
             UserDefaults.standard.set(true, forKey: "favoritesV3")
         }
         favorites = initial
+        downloads.onChange = { [weak self] in self?.downloadTick &+= 1 }
+        downloads.onVideo = { [weak self] v in self?.addDownloaded(v) }
         let detector = IPodDetector.shared
         detector.onConnect = { [weak self] m in self?.iPodConnected(m) }
         detector.preferEnhanced5G = { [weak self] in
@@ -669,6 +682,39 @@ final class Store {
         }
         if addedAudio > 0 && addedVideo == 0 { section = .music }
         if addedVideo > 0 && addedAudio == 0 { section = .videos }
+    }
+
+    // MARK: - Загрузка по ссылке
+
+    /// Папка для скачанных оригиналов: «iPod Converter Video/Downloads».
+    var downloadsFolder: URL { outputFolder.appendingPathComponent("Downloads", isDirectory: true) }
+
+    /// Скачать по ссылкам (видео или плейлисты) и сразу конвертировать под открытый iPod.
+    @discardableResult
+    func download(_ text: String) -> Int {
+        guard hasIPod, ensureDestination() else { return 0 }
+        return downloads.enqueue(text, folder: downloadsFolder)
+    }
+
+    /// Ролик скачан: в список видео с тегами и обложкой с сайта, затем в очередь конвертации.
+    func addDownloaded(_ v: OnlineVideo) {
+        let path = Self.realPath(v.file)
+        if let old = items.first(where: { Self.realPath($0.url) == path }) {
+            if !old.isConverting, old.usedModel != model { convert(old) }
+            return
+        }
+        let item = VideoItem(url: v.file)
+        item.online = v
+        item.viewModel = model
+        items.append(item)
+        section = .videos
+        Task {
+            await TaskLimiter.probes.acquire()
+            await item.load()
+            await TaskLimiter.probes.release()
+            if case .failed = item.state { return }
+            convert(item)
+        }
     }
 
     /// Путь без символических ссылок (realpath). resolvingSymlinksInPath не годится: он срезает /private.

@@ -20,8 +20,10 @@ struct ContentView: View {
             } else if store.section == .music {
                 MusicSection(store: store, isTargeted: isTargeted)
             } else if store.items.isEmpty {
+                LinkDownloadBar(store: store)
                 DropPlaceholder(isTargeted: isTargeted, title: L.dropHere, subtitle: L.orClick) { store.openPanel() }
             } else {
+                LinkDownloadBar(store: store)
                 VideoToolbar(store: store)
                 ScrollView {
                     LazyVStack(spacing: 14) {
@@ -1042,6 +1044,88 @@ struct VideoToolbar: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 8)
+    }
+}
+
+// MARK: - Загрузка по ссылке
+
+/// Поле для ссылки на YouTube (ролик или плейлист) и строки загрузок с прогрессом.
+struct LinkDownloadBar: View {
+    @Bindable var store: Store
+    @State private var link = ""
+    @State private var wrong = false
+
+    var body: some View {
+        let _ = store.downloadTick           // перерисовка на каждое событие загрузки
+        let items = store.downloads.items
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "link").foregroundStyle(.secondary)
+                TextField(L.dlPlaceholder, text: $link)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(start)
+                    .onChange(of: link) { wrong = false }
+                Button(action: start) {
+                    Label(L.dlButton, systemImage: "arrow.down.circle")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .help(L.dlHelp)
+            }
+            if wrong {
+                Text(L.dlNotLink).font(.system(size: 11)).foregroundStyle(.red)
+            }
+            ForEach(items) { d in
+                DownloadRow(item: d, onCancel: { store.downloads.cancel(d) })
+            }
+            if items.contains(where: { !$0.isActive }) {
+                Button(L.dlClear) { store.downloads.clearFinished() }
+                    .buttonStyle(.link).font(.system(size: 11))
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
+    }
+
+    private func start() {
+        let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if store.download(text) > 0 { link = "" } else if !text.split(whereSeparator: \.isWhitespace).contains(where: { YTDLP.isLink(String($0)) }) { wrong = true }
+    }
+}
+
+private struct DownloadRow: View {
+    let item: OnlineDownloads.Item
+    let onCancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(item.count > 1 ? "\(item.title) · \(L.dlItem(item.index, item.count))" : item.title)
+                .font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 8)
+            switch item.phase {
+            case .waiting:
+                Text(L.dlWaiting).font(.system(size: 11)).foregroundStyle(.secondary)
+            case .installing:
+                ProgressView().controlSize(.small)
+                Text(L.dlInstalling).font(.system(size: 11)).foregroundStyle(.secondary)
+            case .downloading(let p):
+                ProgressView(value: p).frame(width: 120)
+                Text(L.dlProgress(Int(p * 100))).font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
+            case .done(let n):
+                Label(L.dlDone(n), systemImage: "checkmark.circle.fill").font(.system(size: 11)).foregroundStyle(.green)
+            case .failed(let e):
+                Label(e, systemImage: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(.red)
+                    .lineLimit(2).help(e)
+            case .cancelled:
+                Text(L.dlCancelled).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            if item.isActive {
+                Button(action: onCancel) { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help(L.cancel)
+            }
+        }
     }
 }
 

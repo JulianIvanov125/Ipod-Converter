@@ -26,6 +26,8 @@ final class LinuxVideo: VideoDupItem {
     var info: MediaInfo?
     var meta: VideoMeta?
     var cover: URL?
+    /// Скачано по ссылке: теги и обложка — с сайта.
+    var online: OnlineVideo?
     /// Готовый файл, перечитанный после конвертации, — для «было → стало».
     var outInfo: MediaInfo?
     var state: LinuxItemState = .loading
@@ -84,6 +86,59 @@ final class LinuxEngine {
     }
 
     var videoRoot: URL { outputRoot.appendingPathComponent("iPod Converter Video", isDirectory: true) }
+
+    // MARK: Загрузка по ссылке
+
+    /// Загрузки по ссылкам (yt-dlp): скачанный ролик сразу конвертируется под выбранный iPod.
+    let downloads = OnlineDownloads()
+    private var autoQueue: [LinuxVideo] = []
+    /// Скачивается, читается или конвертируется что-то из скачанного.
+    var downloadWorkPending: Bool {
+        downloads.isBusy || running || !autoQueue.isEmpty
+            || videos.contains { $0.online != nil && ($0.state == .loading || $0.state.isBusy) }
+    }
+
+    /// Папка для скачанных оригиналов: «iPod Converter Video/Downloads».
+    var downloadsFolder: URL { videoRoot.appendingPathComponent("Downloads", isDirectory: true) }
+
+    @discardableResult
+    func download(_ text: String) -> Int {
+        if downloads.onVideo == nil {
+            downloads.onVideo = { [weak self] v in self?.addDownloaded(v) }
+        }
+        return downloads.enqueue(text, folder: downloadsFolder)
+    }
+
+    func addDownloaded(_ o: OnlineVideo) {
+        guard !videos.contains(where: { $0.url.standardizedFileURL.path == o.file.standardizedFileURL.path }) else { return }
+        let v = LinuxVideo(url: o.file)
+        v.online = o
+        videos.append(v)
+        onChange?()
+        Task {
+            await load([v], [])
+            guard v.state == .ready else { return }
+            autoQueue.append(v)
+            await drainAutoQueue()
+        }
+    }
+
+    /// Скачанные ролики — по одному, когда не идёт пачка (после пачки — тоже).
+    private func drainAutoQueue() async {
+        guard !running, !autoQueue.isEmpty, let ffmpeg = FFmpeg.tool("ffmpeg") else { return }
+        running = true
+        cancelRequested = false
+        onChange?()
+        while !autoQueue.isEmpty && !cancelRequested {
+            let v = autoQueue.removeFirst()
+            guard videos.contains(where: { $0.id == v.id }), v.state == .ready else { continue }
+            _ = await convert(v, ffmpeg: ffmpeg)
+        }
+        if cancelRequested { autoQueue = [] }
+        running = false
+        current = nil
+        onChange?()
+    }
     var musicRoot: URL { outputRoot.appendingPathComponent("iPod Converter Music", isDirectory: true) }
     var settings: EncodeSettings { model.settings(max: maxQuality) }
 
@@ -130,8 +185,10 @@ final class LinuxEngine {
             do {
                 let info = try await FFmpeg.probe(v.url)
                 v.info = info
-                v.meta = VideoClassifier.guess(url: v.url, info: info)
-                if let jpeg = await FFmpeg.preview(v.url, info: info) {
+                v.meta = v.online.map { OnlineMeta.meta($0.info) } ?? VideoClassifier.guess(url: v.url, info: info)
+                if let cover = v.online?.cover {
+                    v.cover = cover                 // обложка с сайта
+                } else if let jpeg = await FFmpeg.preview(v.url, info: info) {
                     let f = FileManager.default.temporaryDirectory
                         .appendingPathComponent("iPodConverter", isDirectory: true)
                         .appendingPathComponent("\(v.id.uuidString).jpg")
@@ -265,6 +322,8 @@ final class LinuxEngine {
         current = nil
         onChange?()
         AppLog.info("Batch for \(model.rawValue): \(done) done, \(failed) failed")
+        // Пока шла пачка, скачались ролики — конвертируем их (уже готовые пачкой пропустятся).
+        if !autoQueue.isEmpty { Task { await drainAutoQueue() } }
         return (done, failed)
     }
 

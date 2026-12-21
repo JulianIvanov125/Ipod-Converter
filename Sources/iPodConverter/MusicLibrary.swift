@@ -173,8 +173,8 @@ enum MusicLibrary {
         _ = try await run(tvScript, [playlist, kind, meta.show, "\(meta.season)", "\(meta.episode)", file.path], app: L.tvApp)
     }
 
-    static func add(_ file: URL, playlist: String, name: String = "", artist: String = "") async throws {
-        _ = try await add([Item(file: file, rating: nil, name: name, artist: artist)], playlist: playlist, asMusicVideo: true)
+    static func add(_ file: URL, playlist: String, name: String = "", artist: String = "", cover: URL? = nil) async throws {
+        _ = try await add([Item(file: file, rating: nil, name: name, artist: artist, cover: cover)], playlist: playlist, asMusicVideo: true)
     }
 
     /// Добавить пачку файлов одним запуском AppleScript; возвращает persistent ID в том же порядке.

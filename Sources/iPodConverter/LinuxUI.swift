@@ -86,6 +86,9 @@ final class LinuxWindow {
     private var clearButton: Widget!
     private var banner: Widget!
     private var telemetryCheck: Widget!
+    private var linkEntry: Widget!
+    private var dlStatus: Widget!
+    private var dlProgress: Widget!
     /// Плеер не смог (нет GStreamer или кодека) — открываем системным плеером.
     private var playFallback: UnsafeMutableRawPointer!
     private var updating = false
@@ -193,6 +196,32 @@ final class LinuxWindow {
         cg_append(bar, outButton)
         cg_toolbar_top(tv, bar)
 
+        // Ссылка на YouTube (ролик или плейлист): скачать через yt-dlp и сразу конвертировать.
+        let linkBar = cg_box(0, 8)!
+        cg_margins(linkBar, 0, 16, 6, 16)
+        linkEntry = cg_entry(L.dlPlaceholder)
+        cg_hexpand(linkEntry, 1)
+        cg_tooltip(linkEntry, L.dlHelp)
+        on(linkEntry, "activate") { [unowned self] in self.startDownload() }
+        cg_append(linkBar, linkEntry)
+        let dlButton = cg_button(L.dlButton)!
+        on(dlButton, "clicked") { [unowned self] in self.startDownload() }
+        cg_append(linkBar, dlButton)
+        cg_toolbar_top(tv, linkBar)
+        let dlBar = cg_box(0, 8)!
+        cg_margins(dlBar, 0, 16, 6, 16)
+        dlStatus = cg_label("")
+        cg_hexpand(dlStatus, 1)
+        cg_label_ellipsize(dlStatus)
+        cg_css_class(dlStatus, "dim-label")
+        cg_halign(dlStatus, 1)
+        cg_append(dlBar, dlStatus)
+        dlProgress = cg_progress()
+        cg_size(dlProgress, 160, -1)
+        cg_valign(dlProgress, 3)
+        cg_append(dlBar, dlProgress)
+        cg_toolbar_top(tv, dlBar)
+
         let scopeBar = cg_box(0, 0)!
         cg_css_class(scopeBar, "linked")
         cg_margins(scopeBar, 4, 16, 6, 16)
@@ -252,6 +281,7 @@ final class LinuxWindow {
                                       "Відкрито в системному програвачі", "Адкрыта ў сістэмным прайгравальніку"))
         }
         engine.onChange = { [unowned self] in self.scheduleRefresh() }
+        engine.downloads.onChange = { [unowned self] in self.scheduleRefresh() }
         LinuxUpdater.shared.onChange = { [unowned self] in self.updateBanner() }
         LinuxUpdater.shared.checkOnLaunch()
         Telemetry.appStarted()
@@ -348,6 +378,37 @@ final class LinuxWindow {
             self.engine.outputRoot = URL(fileURLWithPath: path)
             self.refresh(rebuild: false)
         })
+    }
+
+    private func startDownload() {
+        let text = String(cString: cg_entry_get(linkEntry)).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if engine.download(text) > 0 { cg_entry_set(linkEntry, "") } else { cg_toast(toasts, L.dlNotLink) }
+        refresh(rebuild: false)
+    }
+
+    /// Строка о загрузках: текущая (с прогрессом), иначе итог последней.
+    private func updateDownloads() {
+        let items = engine.downloads.items
+        let item = items.first { $0.isActive && $0.phase != .waiting } ?? items.last
+        guard let d = item else { cg_visible(dlStatus, 0); cg_visible(dlProgress, 0); return }
+        cg_visible(dlStatus, 1)
+        let waiting = items.filter { $0.phase == .waiting }.count
+        var title = d.count > 1 ? "\(d.title) · \(L.dlItem(d.index, d.count))" : d.title
+        if waiting > 0 { title += " (+\(waiting))" }
+        var fraction: Double?
+        let state: String
+        switch d.phase {
+        case .waiting: state = L.dlWaiting
+        case .installing: state = L.dlInstalling
+        case .downloading(let p): state = L.dlProgress(Int(p * 100)); fraction = p
+        case .done(let n): state = "✓ " + L.dlDone(n)
+        case .failed(let e): state = "✗ " + e
+        case .cancelled: state = L.dlCancelled
+        }
+        cg_label_set(dlStatus, "\(title) — \(state)")
+        cg_visible(dlProgress, fraction == nil ? 0 : 1)
+        if let fraction { cg_progress_set(dlProgress, fraction) }
     }
 
     private func convertOrStop() {
@@ -471,6 +532,7 @@ final class LinuxWindow {
 
     private func refresh(rebuild force: Bool) {
         guard list != nil else { return }
+        updateDownloads()
         let rs = rows()
         let dupCount = engine.videoDuplicateGroups.reduce(0) { $0 + $1.extras.count }
         cg_button_set_label(allToggle, L.t("All (\(engine.tracks.count + engine.videos.count))", "Все (\(engine.tracks.count + engine.videos.count))",

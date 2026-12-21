@@ -276,6 +276,15 @@ static inline void cg_open_uri(GtkWidget *parent, const char *path) {
     g_object_unref(l); g_object_unref(f);
 }
 
+// --- Поле ввода (ссылка) ---
+static inline GtkWidget *cg_entry(const char *placeholder) {
+    GtkWidget *e = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(e), placeholder);
+    return e;
+}
+static inline const char *cg_entry_get(GtkWidget *e) { return gtk_editable_get_text(GTK_EDITABLE(e)); }
+static inline void cg_entry_set(GtkWidget *e, const char *t) { gtk_editable_set_text(GTK_EDITABLE(e), t); }
+
 // --- Вопрос с двумя ответами и меню-кнопка ---
 typedef struct { cg_closure yes, no; } cg_ask_closure;
 static void cg__ask_done(gpointer dlg, const char *response, gpointer user) {

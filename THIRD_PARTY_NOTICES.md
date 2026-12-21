@@ -15,6 +15,14 @@ The exact build configuration is in `build_ffmpeg.sh`; running it reproduces the
 binaries from the sources above (x264, LAME and mpg123 static libraries come from Homebrew;
 dav1d is built from its source tarball, checked against the Homebrew formula's SHA-256).
 
+## yt-dlp (not bundled)
+
+Download by link uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense, public domain). It is not part of
+the repository or the release packages: on first use the app downloads the official binary
+(`yt-dlp_macos`, `yt-dlp_linux`, `yt-dlp_linux_aarch64`) from the latest yt-dlp GitHub release, checks it against
+that release's `SHA2-256SUMS`, and keeps it in `~/Library/Application Support/iPod Converter/bin` (Mac) or
+`~/.local/share/ipod-converter/bin` (Linux). A copy older than a week is replaced with the current release.
+
 ## Windows version
 
 The Windows zips (`iPod-Converter-<version>-Windows-x64.zip` / `-arm64.zip`) bundle:

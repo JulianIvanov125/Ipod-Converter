@@ -36,6 +36,11 @@ page — see [Windows](#windows) and [Linux](#linux).
   show and season — episode names are parsed in English, Russian, Ukrainian and Belarusian
   (`S01E02`, `1x02`, `Season 1 Episode 2`, `Сезон 1 Серия 2`, `1 сезон 2 серія` …), anime-style numbering
   (`Show - 05`, `Show_[252]_[1080p]`) and double episodes (`Show - 101-102`)
+- Download by link (Mac and Linux): paste a YouTube link — a video or a playlist — and it is downloaded with
+  [yt-dlp](https://github.com/yt-dlp/yt-dlp) and converted for the selected iPod right away, with the title,
+  artist, year and cover taken from the video page (shown in Music, not only in the file). yt-dlp is not bundled:
+  it is fetched from its official GitHub releases on first use and checked against the release's SHA-256 sums.
+  Download only videos you have the right to keep
 - Checkboxes, type filter, change the type of many videos at once
 - Custom output settings on top of the preset: MP4/MOV, HEVC, up to 1080p, video and audio bitrate
 - Output files are named with the target, e.g. `Lost S01E01 [iPod 5.5G].m4v`; leftovers of older conversions
