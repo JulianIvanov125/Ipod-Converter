@@ -14,8 +14,8 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if store.hasIPod {
-                // Ссылка доступна всегда — и в «Музыке», и в «Видео», и на пустом экране.
+            if store.hasIPod && store.section == .videos {
+                // Ссылка — в «Видео» всегда, и на пустом экране (в «Музыке» не показываем).
                 LinkDownloadBar(store: store)
             }
             if !store.hasIPod {
