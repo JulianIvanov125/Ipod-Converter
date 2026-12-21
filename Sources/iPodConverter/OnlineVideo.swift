@@ -269,12 +269,12 @@ enum YTDLP {
         return true
     }
 
-    /// Аргументы yt-dlp. Видео — не выше 720p и лучше H.264 (iPod всё равно меньше; меньше качать и быстрее
+    /// Аргументы yt-dlp. Видео — не выше 1080p и лучше H.264 (из 1080p сжатие под iPod чище, чем из 720p; 4K только дольше качать и
     /// конвертировать), звук m4a. Метаданные и превью — в скрытую папку .meta рядом.
     static func arguments(link: String, folder: URL, ffmpegDir: String?, js: (name: String, path: String)?) -> [String] {
         var a = [
             "--ignore-config", "--no-mtime", "--newline", "--progress", "--no-colors",
-            "-f", "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720]/bv*+ba/b",
+            "-f", "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
             "--merge-output-format", "mp4",
             "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg",
             "-P", folder.path,
