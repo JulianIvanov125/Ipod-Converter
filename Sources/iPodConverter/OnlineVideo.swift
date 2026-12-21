@@ -1,5 +1,7 @@
 import Foundation
-#if canImport(FoundationNetworking)
+// На Windows не подключаем: FoundationNetworking тянет curl.lib, которого нет в статическом SDK Swift,
+// а сеть (install/fetch) здесь только для Mac и Linux.
+#if canImport(FoundationNetworking) && !os(Windows)
 import FoundationNetworking
 #endif
 #if canImport(CryptoKit)
