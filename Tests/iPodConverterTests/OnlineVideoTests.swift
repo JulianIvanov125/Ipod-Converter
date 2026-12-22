@@ -126,4 +126,14 @@ import Testing
         #expect(YTDLP.checksum(in: sums, for: "yt-dlp_macos.zip") == nil)   // не 64 знака
         #expect(YTDLP.checksum(in: sums, for: "yt-dlp_linux_aarch64") == nil)
     }
+
+    @Test func retryOnlyOnForbiddenBeforeAnyFile() {
+        let e403 = "unable to download video data: HTTP Error 403: Forbidden"
+        #expect(YTDLP.shouldRetry(error: e403, filesDone: 0, attempt: 0))
+        #expect(YTDLP.shouldRetry(error: e403, filesDone: 0, attempt: 1))
+        #expect(!YTDLP.shouldRetry(error: e403, filesDone: 0, attempt: YTDLP.retryDelays.count))   // попытки кончились
+        #expect(!YTDLP.shouldRetry(error: e403, filesDone: 1, attempt: 0))   // часть плейлиста уже скачана
+        #expect(!YTDLP.shouldRetry(error: "This video is unavailable", filesDone: 0, attempt: 0))
+        #expect(!YTDLP.shouldRetry(error: nil, filesDone: 0, attempt: 0))
+    }
 }

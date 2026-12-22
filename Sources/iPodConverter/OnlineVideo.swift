@@ -265,6 +265,17 @@ enum YTDLP {
     }
 
     /// Похоже на ссылку http(s).
+    /// Паузы перед повторами (секунды). YouTube временами отвечает 403 на ссылки, выданные для скачивания;
+    /// новый запуск yt-dlp получает свежие ссылки и обычно проходит.
+    static let retryDelays: [UInt64] = [5, 15]
+
+    /// Повторить ли скачивание после ошибки: только при 403, только если ничего ещё не скачано
+    /// (иначе плейлист пошёл бы заново) и пока не исчерпаны попытки.
+    static func shouldRetry(error: String?, filesDone: Int, attempt: Int) -> Bool {
+        guard filesDone == 0, attempt < retryDelays.count, let error else { return false }
+        return error.contains("HTTP Error 403")
+    }
+
     static func isLink(_ s: String) -> Bool {
         guard let u = URL(string: s.trimmingCharacters(in: .whitespacesAndNewlines)),
               let scheme = u.scheme?.lowercased(), scheme == "http" || scheme == "https", u.host?.isEmpty == false else { return false }
@@ -485,20 +496,33 @@ final class OnlineDownloads {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let ffmpegDir = FFmpeg.tool("ffmpeg").map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
         let args = YTDLP.arguments(link: t.link, folder: folder, ffmpegDir: ffmpegDir, js: YTDLP.jsRuntime())
-        let job = OnlineDownloadJob()
-        t.job = job
-        t.phase = .downloading(0); onChange?()
         AppLog.info("Download: \(t.link)")
-        let status: Int32 = await withCheckedContinuation { cont in
-            do {
-                try job.start(ytdlp: bin, args: args, onEvent: { e in
-                    Task { @MainActor in self.handle(e, task: t, folder: folder) }
-                }, completion: { st in
-                    Task { @MainActor in cont.resume(returning: st) }
-                })
-            } catch {
-                cont.resume(returning: -1)
+        var attempt = 0
+        var job = OnlineDownloadJob()
+        var status: Int32 = -1
+        while true {
+            job = OnlineDownloadJob()
+            t.job = job
+            t.phase = .downloading(0); onChange?()
+            status = await withCheckedContinuation { cont in
+                do {
+                    try job.start(ytdlp: bin, args: args, onEvent: { e in
+                        Task { @MainActor in self.handle(e, task: t, folder: folder) }
+                    }, completion: { st in
+                        Task { @MainActor in cont.resume(returning: st) }
+                    })
+                } catch {
+                    cont.resume(returning: -1)
+                }
             }
+            guard !job.cancelled, status != 0,
+                  YTDLP.shouldRetry(error: job.lastError, filesDone: t.files, attempt: attempt) else { break }
+            // Пока ждём, t.job — прошлая задача: «Отмена» пометит её, и повтора не будет.
+            let delay = YTDLP.retryDelays[attempt]
+            attempt += 1
+            AppLog.info("Download retry \(attempt) in \(delay) s: \(t.link) — \(job.lastError ?? "")")
+            try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+            if job.cancelled { break }
         }
         t.job = nil
         if job.cancelled {
