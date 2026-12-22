@@ -192,12 +192,16 @@ enum FFmpeg {
             : (info.audioStreamIndex.map { "0:\($0)" } ?? "0:a:0?")
         let deinterlace = info.interlaced ? "yadif," : ""
         // 5G/5.5G: после уменьшения до 320 — лёгкая резкость по яркости, иначе на экране iPod мыльно.
-        let sharpen = model.safeDecoder ? "unsharp=5:5:0.5:5:5:0," : ""
+        let sharpen = model.fillScreen ? "unsharp=3:3:1.2:3:3:0," + softenFilter(model.soften)
+            : model.safeDecoder ? "unsharp=5:5:0.5:5:5:0," : ""
+        // Доля ширины, а не пиксели: у анаморфного видео пиксели не квадратные.
+        let crop = model.cropsSides(of: info)
+            ? String(format: "crop=iw*%.5f:ih,", Double(info.displayHeight * model.w) / Double(info.displayWidth * model.h)) : ""
         args += [
             "-map", "0:V:0", "-map", audioMap,
             "-map_metadata", "0", "-map_chapters", "-1", "-sn", "-dn",
             // Все параметры видео — только для потока v:0, чтобы не задеть обложку.
-            "-filter:v:0", "\(deinterlace)scale=\(size.w):\(size.h):flags=lanczos,\(sharpen)setsar=1,format=yuv420p",
+            "-filter:v:0", "\(deinterlace)\(crop)scale=\(size.w):\(size.h):flags=lanczos,\(sharpen)setsar=1,format=yuv420p",
             "-fpsmax:v:0", "\(model.fpsMax)",
         ]
         switch model.codec {
@@ -246,6 +250,53 @@ enum FFmpeg {
         if let meta { args += metadataArguments(meta, ipod: ipod) }
         args += ["-movflags", "+faststart", "-f", model.container.muxer, "-progress", "pipe:1", "-nostats", output.path]
         return args
+    }
+
+    // MARK: - Пики потока (5G/5.5G)
+
+    /// На секундах тяжелее ~900 кбит 5.5G подвисает (проверено на устройстве).
+    static let peakLimitKbps = 850.0
+    static let maxPeakPasses = 10
+
+    /// Размытие отдельных полусекунд: чем выше степень, тем мягче картинка и легче поток.
+    static func softenFilter(_ soften: [Int: Int]) -> String {
+        let sigma = [0.5, 0.7, 0.9, 1.2, 1.5, 2.0]
+        return sigma.indices.map { i in
+            let spans = soften.filter { $0.value == i + 1 }.keys.sorted()
+                .map { String(format: "between(t,%.1f,%.3f)", Double($0) / 2, Double($0) / 2 + 0.499) }
+            return spans.isEmpty ? "" : "gblur=sigma=\(sigma[i]):enable='\(spans.joined(separator: "+"))',"
+        }.joined()
+    }
+
+    /// Полусекунды, на которых последняя секунда потока тяжелее limit. packets — (время, байты).
+    static func hotSpans(_ packets: [(t: Double, bytes: Int)], limit: Double = peakLimitKbps) -> Set<Int> {
+        let p = packets.sorted { $0.t < $1.t }
+        var from = 0, sum = 0, hot = Set<Int>()
+        for (t, bytes) in p {
+            sum += bytes
+            while t - p[from].t >= 1 { sum -= p[from].bytes; from += 1 }
+            if Double(sum) * 8 / 1000 > limit { hot.formUnion([Int(t * 2), max(Int(t * 2) - 1, 0)]) }
+        }
+        return hot
+    }
+
+    /// Настройки следующего прохода или nil, если пиков нет (или замерить не удалось — файл остаётся как есть).
+    static func nextPeakPass(_ s: EncodeSettings, output: URL, pass: Int) async -> EncodeSettings? {
+        guard s.fillScreen, pass < maxPeakPasses, let ffprobe = tool("ffprobe"),
+              let d = try? await capture(ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries",
+                                                   "packet=pts_time,size", "-of", "csv=p=0", output.path]) else { return nil }
+        let packets = String(decoding: d, as: UTF8.self).split(separator: "\n").compactMap { line -> (t: Double, bytes: Int)? in
+            let f = line.split(separator: ",")
+            guard f.count >= 2, let t = Double(f[0]), let b = Int(f[1]) else { return nil }
+            return (t, b)
+        }
+        let hot = hotSpans(packets)
+        guard !hot.isEmpty else { return nil }
+        var n = s
+        for h in hot { n.soften[h] = min(6, (n.soften[h] ?? 0) + 1) }
+        // Смягчение не справляется — понемногу опускаем и потолок.
+        if pass >= 6 { n.maxrateKbps = n.maxrateKbps * 95 / 100; n.bufsizeKbps = n.maxrateKbps; n.videoKbps = min(n.videoKbps, n.maxrateKbps) }
+        return n
     }
 
     /// Пик декодированного звука в дБ (0 — полная шкала).

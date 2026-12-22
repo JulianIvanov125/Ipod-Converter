@@ -168,6 +168,11 @@ struct EncodeSettings: Equatable {
     /// режимов, которые их декодер путает; стороны кадра кратны 16 (без обрезки кадра в потоке), ключевой
     /// кадр каждые 2 с — сбой декодера не тянется дольше.
     var safeDecoder = false
+    /// Клип на весь экран 4:3 (5G/5.5G с кодером Apple): бока широкого кадра обрезаны, резкость тоньше,
+    /// поток до 850 кбит/с, а самые тяжёлые секунды смягчаются (soften) — вариант «P3» с теста на 5.5G, 2026-12-22.
+    var fillScreen = false
+    /// Полусекунды (номер = время × 2) → степень смягчения 1…6. Заполняется по замеру готового файла.
+    var soften: [Int: Int] = [:]
     /// Фильтр звука перед AAC: ограничитель пиков, чтобы iPod не обрезал перегруз (треск).
     var audioFilter = "alimiter=limit=0.891:level=false"
 
@@ -197,8 +202,24 @@ struct EncodeSettings: Equatable {
         return s
     }
 
+    /// Музыкальный клип для 5G/5.5G — на весь экран. Фильмы и сериалы не обрезаем: там края кадра и титры важнее.
+    func forClip(_ category: VideoCategory?) -> EncodeSettings {
+        guard safeDecoder, codec == .h264, category == .musicVideo, FFmpeg.hasVideoToolboxH264 else { return self }
+        var s = self
+        s.fillScreen = true
+        s.maxrateKbps = maxrateKbps * 850 / 768
+        s.bufsizeKbps = s.maxrateKbps
+        return s
+    }
+
+    /// Кадр шире экрана — обрезаем бока до пропорций экрана.
+    func cropsSides(of info: MediaInfo) -> Bool {
+        fillScreen && info.displayWidth * h > info.displayHeight * w
+    }
+
     func outputSize(for info: MediaInfo) -> (w: Int, h: Int) {
-        let sw = max(info.displayWidth, 2), sh = max(info.displayHeight, 2)
+        let sh = max(info.displayHeight, 2)
+        let sw = cropsSides(of: info) ? max(sh * w / h, 2) : max(info.displayWidth, 2)
         let scale = min(Double(w) / Double(sw), Double(h) / Double(sh), 1.0)
         let step = safeDecoder ? 16 : 2
         // Сначала до целого пикселя: 638 × (320/638) = 319,99…, без округления вышло бы 304 вместо 320.

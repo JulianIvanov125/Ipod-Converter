@@ -146,31 +146,45 @@ final class VideoItem: Identifiable {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let output = Self.uniqueURL(in: folder, base: "\(base) [\(model.fileSuffix)]", ext: settings.container.rawValue)
         let cover = coverFile.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
-        let args = FFmpeg.arguments(input: url, output: output, info: info, settings: settings, cover: cover, meta: meta,
-                                   ipod: model.playlistName)
         usedMeta = meta
-
-        let job = ConversionJob()
-        self.job = job
         settingsBy[model] = settings
         bytesBy[model] = nil
         outInfoBy[model] = nil
         musicBy[model] = nil
         self.addToMusic = addToMusic
         perModel[model] = .converting(0)
+        encode(pass: 1, settings: settings, ffmpeg: ffmpeg, info: info, output: output, cover: cover, meta: meta, model: model)
+    }
 
+    /// Один проход кодирования. Клип для 5G/5.5G с тяжёлыми секундами кодируется ещё раз, пока пики не уйдут.
+    private func encode(pass: Int, settings: EncodeSettings, ffmpeg: String, info: MediaInfo, output: URL,
+                        cover: URL?, meta: VideoMeta, model: IPodModel) {
+        let args = FFmpeg.arguments(input: url, output: output, info: info, settings: settings, cover: cover, meta: meta,
+                                   ipod: model.playlistName)
+        let job = ConversionJob()
+        self.job = job
+        // Сколько проходов понадобится, заранее не известно: каждый занимает половину оставшейся полосы.
+        let from = settings.fillScreen ? 1 - pow(0.5, Double(pass - 1)) : 0
+        let share = settings.fillScreen ? (1 - from) / 2 : 1
         do {
             try job.start(
                 ffmpeg: ffmpeg, args: args, duration: info.duration,
                 progress: { [weak self] p in
                     Task { @MainActor [weak self] in
                         guard let self, case .converting? = self.perModel[model] else { return }
-                        self.perModel[model] = .converting(p)
+                        self.perModel[model] = .converting(from + share * p)
                     }
                 },
                 completion: { [weak self] status, stderr in
                     Task { @MainActor [weak self] in
-                        self?.finish(status: status, stderr: stderr, output: output, job: job, model: model)
+                        guard let self else { return }
+                        if status == 0, !job.cancelled,
+                           let next = await FFmpeg.nextPeakPass(settings, output: output, pass: pass), !job.cancelled {
+                            self.encode(pass: pass + 1, settings: next, ffmpeg: ffmpeg, info: info, output: output,
+                                        cover: cover, meta: meta, model: model)
+                            return
+                        }
+                        self.finish(status: status, stderr: stderr, output: output, job: job, model: model)
                     }
                 }
             )
@@ -443,8 +457,8 @@ final class Store {
     func settings(for item: VideoItem) -> EncodeSettings {
         // Свой битрейт в «Выход» (общий или у видео) перекрывает ограничение — apply ставит его поверх.
         let base = model.settings(max: maxQuality).cappedBitrate(for: item.info)
-        if let o = item.outputOverride { return o.apply(to: base) }
-        return VideoOutputSettings.shared.apply(to: base)
+        let s = item.outputOverride?.apply(to: base) ?? VideoOutputSettings.shared.apply(to: base)
+        return s.forClip(item.meta?.category)
     }
     /// iPod, отмеченные звёздочкой вручную — сохраняются между запусками.
     private(set) var favorites: Set<IPodModel> {

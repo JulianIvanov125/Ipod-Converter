@@ -339,6 +339,33 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
         #expect(value(a, after: "-filter:a:0")?.contains("limit=0.708") == true)
     }
 
+    @Test func clipsFill5GScreen() {
+        let s = IPodModel.classic55G.settings(max: false)
+        #expect(!s.forClip(.film).fillScreen && !s.forClip(nil).fillScreen, "films keep their full width")
+        #expect(!IPodModel.nano7.settings(max: false).forClip(.musicVideo).fillScreen)
+        guard FFmpeg.hasVideoToolboxH264 else { return }
+        var c = s.forClip(.musicVideo)
+        #expect(c.fillScreen && c.maxrateKbps == 850 && c.bufsizeKbps == 850)
+        #expect(c.outputSize(for: media(w: 1920, h: 1080)) == (320, 240))
+        #expect(c.outputSize(for: media(w: 640, h: 480)) == (320, 240))
+        #expect(!c.cropsSides(of: media(w: 640, h: 480)))
+        #expect(c.outputSize(for: media(w: 1080, h: 1920)) == s.outputSize(for: media(w: 1080, h: 1920)))
+        c.soften = [3: 1, 4: 6]
+        let a = FFmpeg.arguments(input: URL(fileURLWithPath: "/in/a.mp4"), output: URL(fileURLWithPath: "/out/a.m4v"),
+                                 info: media(), settings: c, cover: nil)
+        let f = value(a, after: "-filter:v:0") ?? ""
+        #expect(f.hasPrefix("crop=iw*0.75000:ih,scale=320:240"))
+        #expect(f.contains("gblur=sigma=0.5:enable='between(t,1.5,1.999)'") && f.contains("gblur=sigma=2.0:enable='between(t,2.0,2.499)'"))
+    }
+
+    @Test func hotSpansFindHeavySeconds() {
+        // 25 кадр/с по 4000 байт = 800 кбит/с; с 4-й секунды — 5000 байт = 1000 кбит/с
+        let p = (0..<200).map { (t: Double($0) / 25, bytes: $0 >= 100 && $0 < 125 ? 5000 : 4000) }
+        #expect(FFmpeg.hotSpans(p.filter { $0.t < 4 }).isEmpty)
+        let hot = FFmpeg.hotSpans(p)
+        #expect(hot.contains(9) && !hot.contains(3) && !hot.contains(14))
+    }
+
     @Test func nano7MaximumIsMainWithoutRefsLimit() {
         let a = args(.nano7, max: true)
         #expect(value(a, after: "-profile:v:0") == "main")

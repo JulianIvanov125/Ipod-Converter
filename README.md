@@ -28,6 +28,8 @@ page — see [Windows](#windows) and [Linux](#linux).
 - A preset for every video iPod: resolution, H.264 profile/level and bitrate within the device limits;
   Standard or **Maximum** quality — 640×480 on 5.5G, iPod classic and nano 3–5, 720×480 (H.264 Main) on iPod nano 7 —
   picked right in the output settings
+- Music videos for iPod 5G/5.5G fill the whole 4:3 screen (the sides of wide clips are cropped), and the heaviest
+  seconds are softened so playback doesn't stutter; films and series keep the full frame. Mac only for now
 - Video bitrate never goes above 1.3 × the source (at least 500 kbps), so low-bitrate clips don't grow
 - Audio is encoded with Apple's AAC encoder and a limiter, so loud tracks don't clip into crackle on the iPod
 - Reads MKV, AVI, WMV, WebM, MPG/VOB, TS, MOV, MP4 and more, including AV1 (4K YouTube downloads);
