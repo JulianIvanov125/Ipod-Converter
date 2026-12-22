@@ -261,6 +261,32 @@ enum SelfTest {
             }
             exit(0)
         }
+        // --selftest-findersync-run: по-настоящему синхронизирует единственный подключённый iPod кнопкой Finder.
+        if args.contains("--selftest-findersync-run") {
+            let vols = IPodDetector.mountedIPods()
+            guard vols.count == 1, let name = vols[0].name else { print("нужен один смонтированный iPod, видно: \(vols.count)"); exit(1) }
+            let started = Date()
+            @Sendable nonisolated func at() -> String { String(format: "%.0f с", Date().timeIntervalSince(started)) }
+            Task.detached {
+                do {
+                    let ok = try await FinderSync.run(name: name, root: vols[0].path) { print("нажато «Синхронизировать» для «\(name)», \(at())") }
+                    print(ok ? "база iPod обновлена, \(at())" : "нажато, но база не изменилась, \(at())")
+                    exit(ok ? 0 : 2)
+                } catch { print("ошибка: \(error), \(at())"); exit(1) }
+            }
+            return true
+        }
+        // --selftest-findersync [имя]: что видно в Finder (ничего не нажимает); имя — какую строку боковой панели искать.
+        if let i = args.firstIndex(of: "--selftest-findersync") {
+            print("доступ: \(AXIsProcessTrusted()), подписи кнопки: \(FinderPage.syncTitles().sorted())")
+            let names = args.count > i + 1 ? [args[i + 1]] : IPodDetector.detect().compactMap(\.name)
+            for n in names {
+                for w in AXNode.finderWindows() {
+                    print("окно «\(w.label)»: строка «\(n)» \(FinderPage.sidebarCell(in: w, named: n) != nil ? "есть" : "нет"), кнопка \(FinderPage.syncButton(in: w, titles: FinderPage.syncTitles()) != nil ? "есть" : "нет"), сообщение \(FinderPage.hasSheet(w) ? "есть" : "нет")")
+                }
+            }
+            exit(0)
+        }
         if args.contains("--selftest-tools") {
             print("ffmpeg:  \(FFmpeg.tool("ffmpeg") ?? "нет")")
             print("ffprobe: \(FFmpeg.tool("ffprobe") ?? "нет")")

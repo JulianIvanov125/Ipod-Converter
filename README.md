@@ -85,6 +85,8 @@ page — see [Windows](#windows) and [Linux](#linux).
   doesn't mark files as done for another
 
 **iPod sync**
+- **Sync iPod** button and optional automatic sync after converting (Mac): the app opens the iPod in Finder and clicks
+  “Sync” for you; needs the Accessibility permission, and what to sync is still chosen in Finder
 - Videos go straight to the Music / TV app into a playlist per iPod model, so each iPod syncs only its own
   playlist in Finder; music videos get the iPod model as album, so the Music app keeps a separate copy per iPod
 - Tracks go to your Music library; optionally into a playlist of your own, and a cover maker creates

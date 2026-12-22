@@ -290,6 +290,63 @@ enum L {
           "У кожного iPod свій плейлист, тож музика для одного iPod не потрапить на інший. Обкладинки й оцінки iPod бере з «Музики».",
           "У кожнага iPod свой плэйліст, таму музыка для аднаго iPod не трапіць на іншы. Вокладкі і ацэнкі iPod бярэ з «Музыкі».")
     }
+    // Синхронизация из приложения (кнопкой Finder)
+    static var syncIPod: String { t("Sync iPod", "Синхронизировать iPod", "Синхронізувати iPod", "Сінхранізаваць iPod") }
+    static func syncDevice(_ n: String) -> String { t("Sync “\(n)”", "Синхронизировать «\(n)»", "Синхронізувати «\(n)»", "Сінхранізаваць «\(n)»") }
+    static var syncAuto: String { t("Sync automatically after converting", "Синхронизировать после конвертации", "Синхронізувати після конвертації", "Сінхранізаваць пасля канвертацыі") }
+    static var syncAutoHelp: String {
+        t("When files are in the Music or TV app, the converter opens the iPod in Finder and clicks “Sync”. What to sync is still chosen in Finder.",
+          "Когда файлы добавлены в «Музыку» или TV, конвертер откроет iPod в Finder и нажмёт «Синхронизировать». Что синхронизировать, выбирается в Finder.",
+          "Коли файли додано в «Музику» або TV, конвертер відкриє iPod у Finder і натисне «Синхронізувати». Що синхронізувати, вибирається у Finder.",
+          "Калі файлы дададзены ў «Музыку» або TV, канвертар адкрые iPod у Finder і націсне «Сінхранізаваць». Што сінхранізаваць, выбіраецца ў Finder.")
+    }
+    static var syncNeedsAccess: String {
+        t("Allow iPod Converter in System Settings → Privacy & Security → Accessibility: without it the app can't click “Sync” in Finder.",
+          "Разрешите iPod Converter в «Системных настройках» → «Конфиденциальность и безопасность» → «Универсальный доступ»: без этого приложение не может нажать «Синхронизировать» в Finder.",
+          "Дозвольте iPod Converter у «Системних параметрах» → «Приватність і безпека» → «Доступність»: без цього програма не може натиснути «Синхронізувати» у Finder.",
+          "Дазвольце iPod Converter у «Сістэмных наладах» → «Прыватнасць і бяспека» → «Універсальны доступ»: без гэтага праграма не можа націснуць «Сінхранізаваць» у Finder.")
+    }
+    static var syncAllow: String { t("Allow…", "Разрешить…", "Дозволити…", "Дазволіць…") }
+    static var syncOpening: String { t("Opening the iPod in Finder…", "Открываю iPod в Finder…", "Відкриваю iPod у Finder…", "Адкрываю iPod у Finder…") }
+    static func syncRunning(_ n: String) -> String {
+        t("Syncing “\(n)” — don't unplug it…", "Синхронизация «\(n)» — не отключайте…", "Синхронізація «\(n)» — не від'єднуйте…", "Сінхранізацыя «\(n)» — не адключайце…")
+    }
+    static func syncDone(_ n: String) -> String {
+        t("“\(n)” is synced. Eject it before unplugging.", "«\(n)» синхронизирован. Перед отключением извлеките его.",
+          "«\(n)» синхронізовано. Перед від'єднанням вийміть його.", "«\(n)» сінхранізаваны. Перад адключэннем выміце яго.")
+    }
+    static var syncUnconfirmed: String {
+        t("Finder was asked to sync, but nothing changed on the iPod. Check its page in Finder.",
+          "Синхронизация запущена, но на iPod ничего не изменилось. Проверьте его страницу в Finder.",
+          "Синхронізацію запущено, але на iPod нічого не змінилося. Перевірте його сторінку у Finder.",
+          "Сінхранізацыя запушчана, але на iPod нічога не змянілася. Праверце яго старонку ў Finder.")
+    }
+    #if os(macOS)
+    static func syncProblem(_ e: FinderSyncError) -> String {
+        switch e {
+        case .noName, .notInSidebar:
+            return t("Couldn't find this iPod in the Finder sidebar. Select it there and click “Sync”.",
+                     "Не нашёл этот iPod в боковой панели Finder. Выберите его там и нажмите «Синхронизировать».",
+                     "Не знайшов цей iPod у бічній панелі Finder. Виберіть його там і натисніть «Синхронізувати».",
+                     "Не знайшоў гэты iPod у бакавой панэлі Finder. Выберыце яго там і націсніце «Сінхранізаваць».")
+        case .noButton:
+            return t("Couldn't click “Sync” in Finder. Open the iPod there and click “Sync” or “Apply”.",
+                     "Не получилось нажать «Синхронизировать» в Finder. Откройте там iPod и нажмите «Синхронизировать» или «Применить».",
+                     "Не вдалося натиснути «Синхронізувати» у Finder. Відкрийте там iPod і натисніть «Синхронізувати» або «Застосувати».",
+                     "Не атрымалася націснуць «Сінхранізаваць» у Finder. Адкрыйце там iPod і націсніце «Сінхранізаваць» або «Ужыць».")
+        case .question:
+            return t("Finder is showing a message about this iPod. Read it and answer there.",
+                     "Finder показывает сообщение об этом iPod. Прочитайте его и ответьте там.",
+                     "Finder показує повідомлення про цей iPod. Прочитайте його й дайте відповідь там.",
+                     "Finder паказвае паведамленне пра гэты iPod. Прачытайце яго і адкажыце там.")
+        case .notMounted:
+            return t("Can't see the iPod's disk, so the sync can't be followed. Sync it in Finder.",
+                     "Не вижу диск iPod, поэтому не могу проследить за синхронизацией. Синхронизируйте его в Finder.",
+                     "Не бачу диск iPod, тому не можу простежити за синхронізацією. Синхронізуйте його у Finder.",
+                     "Не бачу дыск iPod, таму не магу прасачыць за сінхранізацыяй. Сінхранізуйце яго ў Finder.")
+        }
+    }
+    #endif
     static var syncOpenFinder: String { t("Open Finder", "Открыть Finder", "Відкрити Finder", "Адкрыць Finder") }
     static func convertsFor(_ m: String) -> String { t("Converting for \(m)", "Конвертация под \(m)", "Конвертація під \(m)", "Канвертацыя пад \(m)") }
     static var ambiguousHint: String {

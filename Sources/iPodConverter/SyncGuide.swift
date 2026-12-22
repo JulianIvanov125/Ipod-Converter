@@ -11,13 +11,20 @@ struct SyncGuideButton: View {
 
     var body: some View {
         Button { open.toggle() } label: {
-            Image(systemName: IPodDetector.shared.connected.isEmpty ? "questionmark.circle" : "arrow.triangle.2.circlepath.circle.fill")
+            if IPodSync.shared.isWorking { ProgressView().controlSize(.small) } else { Image(systemName: IPodDetector.shared.connected.isEmpty ? "questionmark.circle" : "arrow.triangle.2.circlepath.circle.fill")
                 .font(.system(size: 14))
-                .foregroundStyle(IPodDetector.shared.connected.isEmpty ? Color.secondary : Color.accentColor)
+                .foregroundStyle(IPodDetector.shared.connected.isEmpty ? Color.secondary : needsAttention ? Color.orange : Color.accentColor) }
         }
         .buttonStyle(.plain)
-        .help(L.syncGuideTitle)
+        .help(IPodDetector.shared.connected.isEmpty ? L.syncGuideTitle : L.syncIPod)
         .popover(isPresented: $open, arrowEdge: .top) { SyncGuideView(store: store) }
+    }
+
+    private var needsAttention: Bool {
+        switch IPodSync.shared.state {
+        case .failed, .needsPermission: return true
+        default: return false
+        }
     }
 }
 
@@ -33,6 +40,8 @@ struct SyncGuideView: View {
                 Label(L.syncConnected(connected.map(\.title).joined(separator: ", ")), systemImage: "cable.connector")
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(.green)
             }
+            syncControls
+            Divider()
             VStack(alignment: .leading, spacing: 8) {
                 step(1, L.syncStep1)
                 step(2, L.syncStep2(playlist))
@@ -55,6 +64,38 @@ struct SyncGuideView: View {
         }
         .padding(16)
         .frame(width: 440)
+    }
+
+    /// Синхронизация из приложения: кнопка для каждого подключённого iPod, «после конвертации» и состояние.
+    @ViewBuilder private var syncControls: some View {
+        @Bindable var sync = IPodSync.shared
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(IPodDetector.shared.connected) { m in
+                Button { sync.syncNow(m) } label: {
+                    Label(L.syncDevice(IPodDetector.shared.device(for: m)?.name ?? m.title), systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(sync.isWorking || store.isBusy)
+            }
+            Toggle(L.syncAuto, isOn: $sync.auto)
+                .toggleStyle(.switch).controlSize(.small).font(.system(size: 12))
+            Text(L.syncAutoHelp).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            switch sync.state {
+            case .idle: EmptyView()
+            case .working(let s):
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(s).font(.system(size: 12)) }
+            case .done(let s): status(s, "checkmark.circle.fill", .green)
+            case .failed(let s): status(s, "exclamationmark.triangle.fill", .orange)
+            case .needsPermission:
+                status(L.syncNeedsAccess, "lock.fill", .orange)
+                Button(L.syncAllow) { sync.askPermission() }.controlSize(.small)
+            }
+        }
+    }
+
+    private func status(_ s: String, _ icon: String, _ color: Color) -> some View {
+        Label { Text(s).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: icon).foregroundStyle(color) }
+            .font(.system(size: 12))
     }
 
     private func step(_ n: Int, _ text: String) -> some View {

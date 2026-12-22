@@ -203,7 +203,10 @@ final class VideoItem: Identifiable {
             let meta = usedMeta
             let inTV = meta.map { $0.category != .musicVideo } ?? false
             musicBy[model] = (inTV ? L.addingToTV : L.addingToMusic, true)
+            IPodSync.shared.addBegan()
             Task {
+                var added = false
+                defer { IPodSync.shared.addEnded(model, ok: added) }
                 do {
                     if let meta, inTV {
                         try await MusicLibrary.addToTV(output, playlist: model.playlistName, meta: meta)
@@ -212,6 +215,7 @@ final class VideoItem: Identifiable {
                         try await MusicLibrary.add(output, playlist: model.playlistName, name: meta?.title ?? "", artist: meta?.artist ?? "",
                                                    cover: online != nil ? coverFile : nil)
                     }
+                    added = true
                     musicBy[model] = (inTV ? L.inTV(model.playlistName) : L.inMusic(model.playlistName), true)
                     self.notify(
                         title: L.videoReady(model.title),
@@ -946,7 +950,9 @@ final class Store {
             let playlist = trackPlaylist
             musicBatchStatus = (summaryFull, b.failed == 0)
             musicReport = report([])
+            IPodSync.shared.addBegan()
             Task {
+                defer { IPodSync.shared.addEnded(b.model, ok: true) }
                 do { try await MusicLibrary.addToPlaylist(inLibrary, playlist: playlist) }
                 catch { musicBatchStatus = (summaryFull + " · " + error.localizedDescription, false) }
             }
@@ -962,8 +968,10 @@ final class Store {
         musicBatchStatus = (L.addingToMusic, true)
         musicReport = nil
         let playlist = trackPlaylist
+        IPodSync.shared.addBegan()
         Task {
             var added: [String] = []
+            defer { IPodSync.shared.addEnded(b.model, ok: !added.isEmpty || !inLibrary.isEmpty) }
             for start in stride(from: 0, to: b.outputs.count, by: Self.musicChunk) {
                 let part = Array(b.outputs[start..<min(start + Self.musicChunk, b.outputs.count)])
                 let items = part.map { out, t -> MusicLibrary.Item in

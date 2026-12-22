@@ -19,6 +19,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         shared.post(title: title, body: body, userInfo: ["path": fileURL.path])
     }
 
+    /// Только текст: клик ничего не открывает.
+    static func notifyText(title: String, body: String) {
+        shared.post(title: title, body: body, userInfo: [:])
+    }
+
     /// «Доступна новая версия»: клик открывает окно обновления.
     static func notifyUpdate(title: String, body: String) {
         shared.post(title: title, body: body, userInfo: ["action": "update"])

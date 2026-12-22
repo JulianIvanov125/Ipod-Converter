@@ -42,6 +42,7 @@ struct IPodConverterApp: App {
             ContentView(store: store)
                 .frame(minWidth: 640, minHeight: 540)
                 .onAppear {
+                    IPodSync.shared.enable { [store] in store.isBusy }
                     // Файлы, переданные аргументами: open -a "iPod Converter" --args video.mp4
                     let files = CommandLine.arguments.dropFirst()
                         .filter { !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0) }
