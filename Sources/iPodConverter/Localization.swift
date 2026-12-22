@@ -900,6 +900,8 @@ extension L {
     static func dlProgress(_ p: Int) -> String { t("Downloading \(p)%", "Скачивание \(p)%", "Завантаження \(p)%", "Спампоўванне \(p)%") }
     static func dlItem(_ i: Int, _ n: Int) -> String { t("\(i) of \(n)", "\(i) из \(n)", "\(i) з \(n)", "\(i) з \(n)") }
     static func dlDone(_ n: Int) -> String { t("Downloaded: \(n)", "Скачано: \(n)", "Завантажено: \(n)", "Спампавана: \(n)") }
+    static var dlRetry: String { t("Try again", "Повторить", "Повторити", "Паўтарыць") }
+    static var dlRemove: String { t("Remove from list", "Убрать из списка", "Прибрати зі списку", "Прыбраць са спісу") }
     static var dlCancelled: String { t("Cancelled", "Отменено", "Скасовано", "Скасавана") }
     static var dlFailed: String { t("Download failed", "Не удалось скачать", "Не вдалося завантажити", "Не ўдалося спампаваць") }
     static var dlClear: String { t("Clear finished", "Убрать готовые", "Прибрати готові", "Прыбраць гатовыя") }

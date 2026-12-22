@@ -1078,7 +1078,8 @@ struct LinkDownloadBar: View {
                 Text(L.dlNotLink).font(.system(size: 11)).foregroundStyle(.red)
             }
             ForEach(items) { d in
-                DownloadRow(item: d, onCancel: { store.downloads.cancel(d) })
+                DownloadRow(item: d, onCancel: { store.downloads.cancel(d) },
+                            onRetry: { store.downloads.retry(d) }, onRemove: { store.downloads.remove(d) })
             }
             if items.contains(where: { !$0.isActive }) {
                 Button(L.dlClear) { store.downloads.clearFinished() }
@@ -1099,6 +1100,8 @@ struct LinkDownloadBar: View {
 private struct DownloadRow: View {
     let item: OnlineDownloads.Item
     let onCancel: () -> Void
+    let onRetry: () -> Void
+    let onRemove: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -1122,10 +1125,22 @@ private struct DownloadRow: View {
             case .cancelled:
                 Text(L.dlCancelled).font(.system(size: 11)).foregroundStyle(.secondary)
             }
+            switch item.phase {
+            case .failed, .cancelled:
+                Button(action: onRetry) { Image(systemName: "arrow.clockwise.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help(L.dlRetry)
+            default:
+                EmptyView()
+            }
             if item.isActive {
                 Button(action: onCancel) { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
                     .help(L.cancel)
+            } else {
+                Button(action: onRemove) { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help(L.dlRemove)
             }
         }
     }

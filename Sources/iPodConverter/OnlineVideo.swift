@@ -467,6 +467,24 @@ final class OnlineDownloads {
         t.job?.cancel()
     }
 
+    /// Запустить снова упавшую или отменённую загрузку — встаёт в конец очереди.
+    func retry(_ t: Item) {
+        guard !t.isActive, folder != nil else { return }
+        if case .done = t.phase { return }
+        t.phase = .waiting; t.files = 0; t.index = 0; t.count = 0
+        items.removeAll { $0 === t }
+        items.append(t)
+        onChange?()
+        pump()
+    }
+
+    /// Убрать строку из списка (только завершённую: идущую сначала отменяют).
+    func remove(_ t: Item) {
+        guard !t.isActive else { return }
+        items.removeAll { $0 === t }
+        onChange?()
+    }
+
     func clearFinished() {
         items.removeAll { !$0.isActive }
         onChange?()
