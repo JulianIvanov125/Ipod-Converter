@@ -327,11 +327,11 @@ private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Do
         if FFmpeg.hasVideoToolboxH264 {
             #expect(value(a, after: "-c:v:0") == "h264_videotoolbox")
             #expect(value(a, after: "-b:v:0") == "640k")
-            #expect(value(a, after: "-constant_bit_rate:v:0") == "1")
-            #expect(!a.contains("-maxrate:v:0"))
-        } else {
-            #expect(value(a, after: "-maxrate:v:0") == "768k")
-            #expect(value(a, after: "-bufsize:v:0") == "768k")
+            #expect(!a.contains("-constant_bit_rate:v:0"))   // CBR давал всплески до 1,5 Мбит/с — 5.5G подвисал
+        }
+        #expect(value(a, after: "-maxrate:v:0") == "768k")
+        #expect(value(a, after: "-bufsize:v:0") == "768k")
+        if !FFmpeg.hasVideoToolboxH264 {
             #expect(value(a, after: "-c:v:0") == "libx264")
             #expect(value(a, after: "-x264-params:v:0")?.contains("p8x8") == true)
         }

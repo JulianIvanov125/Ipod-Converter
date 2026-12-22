@@ -204,10 +204,11 @@ enum FFmpeg {
         case .h264 where model.safeDecoder && hasVideoToolboxH264:
             // iPod 5G/5.5G: кодер Apple — единственный вариант H.264, который на 5.5G играл без артефактов.
             // allow_sw: на Mac без аппаратного кодера (VM) — программный кодер Apple.
-            // Постоянный битрейт: с -maxrate кодер Apple берёт лишь ~70% потолка. CBR 640 даёт на ~19% больше данных
-            // на кадр; секундные всплески до ~860 кбит/с декодер 5.5G держит (проверено на устройстве).
+            // Потолок 768 (-maxrate/-bufsize): без него, даже в режиме постоянного битрейта, кодер Apple выдаёт
+            // секунды по 1,1–1,5 Мбит, и на них 5.5G подвисает. С потолком в среднем ~520 кбит/с, пики до ~850.
             args += ["-c:v:0", "h264_videotoolbox", "-profile:v:0", model.profile, "-level:v:0", model.level,
-                     "-b:v:0", "\(model.videoKbps)k", "-constant_bit_rate:v:0", "1",
+                     "-b:v:0", "\(model.videoKbps)k",
+                     "-maxrate:v:0", "\(model.maxrateKbps)k", "-bufsize:v:0", "\(model.bufsizeKbps)k",
                      "-g:v:0", "48", "-allow_sw:v:0", "1"]
         case .h264:
             args += ["-c:v:0", "libx264", "-profile:v:0", model.profile]
