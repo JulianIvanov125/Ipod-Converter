@@ -169,6 +169,7 @@ struct ContentView: View {
                 .popover(isPresented: $showCatalog, arrowEdge: .bottom) {
                     CatalogView(store: store)
                 }
+                SyncNowButton(store: store)
             }
 
             if store.section == .videos && store.model.supportsMax {

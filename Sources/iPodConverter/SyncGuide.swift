@@ -4,20 +4,72 @@ import SwiftUI
 
 // MARK: - Как синхронизировать через Finder
 
-/// Кнопка «?» рядом с «В Музыку/TV»: открывает подсказку; при подключённом iPod — сразу «Открыть Finder».
+/// Нижняя панель, iPod не подключён: «?» с подсказкой, как синхронизировать.
 struct SyncGuideButton: View {
     @Bindable var store: Store
     @State private var open = false
 
     var body: some View {
-        Button { open.toggle() } label: {
-            if IPodSync.shared.isWorking { ProgressView().controlSize(.small) } else { Image(systemName: IPodDetector.shared.connected.isEmpty ? "questionmark.circle" : "arrow.triangle.2.circlepath.circle.fill")
-                .font(.system(size: 14))
-                .foregroundStyle(IPodDetector.shared.connected.isEmpty ? Color.secondary : needsAttention ? Color.orange : Color.accentColor) }
+        if IPodDetector.shared.connected.isEmpty {
+            Button { open.toggle() } label: {
+                Image(systemName: "questionmark.circle").font(.system(size: 14)).foregroundStyle(Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(L.syncGuideTitle)
+            .popover(isPresented: $open, arrowEdge: .top) { SyncGuideView(store: store) }
         }
-        .buttonStyle(.plain)
-        .help(IPodDetector.shared.connected.isEmpty ? L.syncGuideTitle : L.syncIPod)
-        .popover(isPresented: $open, arrowEdge: .top) { SyncGuideView(store: store) }
+    }
+}
+
+/// Вверху, рядом с выбором iPod (видна и при пустом списке): сразу запускает синхронизацию и показывает панель
+/// с её ходом; стрелка рядом открывает панель без запуска — там же «после конвертации».
+struct SyncNowButton: View {
+    @Bindable var store: Store
+    @State private var open = false
+
+    var body: some View {
+        if let target {
+            HStack(spacing: 4) {
+                Button {
+                    IPodSync.shared.syncNow(target)
+                    open = true
+                } label: {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 5) { icon; Text(L.syncIPod).font(.system(size: 12, weight: .medium)).lineLimit(1).fixedSize() }
+                        icon
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(IPodSync.shared.isWorking || store.isBusy)
+                .help(L.syncDevice(IPodDetector.shared.device(for: target)?.name ?? target.title))
+                .accessibilityLabel(L.syncIPod)
+                Button { open.toggle() } label: {
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+                        .frame(width: 16, height: 20).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help(L.syncAuto)
+                .accessibilityLabel(L.syncAuto)
+            }
+            .popover(isPresented: $open, arrowEdge: .bottom) { SyncGuideView(store: store) }
+        }
+    }
+
+    /// iPod открытой вкладки, иначе — первый подключённый.
+    private var target: IPodModel? {
+        let connected = IPodDetector.shared.connected
+        return connected.contains(store.model) ? store.model : connected.first
+    }
+
+    @ViewBuilder private var icon: some View {
+        if IPodSync.shared.isWorking {
+            ProgressView().controlSize(.mini)
+        } else if needsAttention {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        } else {
+            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Color.accentColor)
+        }
     }
 
     private var needsAttention: Bool {
