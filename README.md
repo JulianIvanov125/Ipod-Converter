@@ -19,8 +19,9 @@ open it and drag **iPod Converter** to Applications.
 - Updates are built in: **iPod Converter → Check for Updates… → Update and Restart** (the download is checked
   against the release's SHA-256 before it is installed).
 
-Windows and Linux downloads are on the same [Releases](https://github.com/JulianIvanov125/Ipod-Converter/releases/latest)
-page — see [Windows](#windows) and [Linux](#linux).
+Linux packages are on the same [Releases](https://github.com/JulianIvanov125/Ipod-Converter/releases/latest) page — see
+[Linux](#linux). Windows builds come out only with major versions; the latest is
+[1.7.0](https://github.com/JulianIvanov125/Ipod-Converter/releases/tag/v1.7.0) — see [Windows](#windows).
 
 ## Features
 
@@ -141,11 +142,12 @@ The server runs without a window and uses the output folder chosen in the app, s
 Windows 10 (version 2004 or later) or Windows 11, on a regular PC (x64) or an ARM laptop (ARM64).
 
 1. Download `iPod-Converter-<version>-Windows-x64-Setup.exe` (most PCs) or `-Windows-arm64-Setup.exe` (Snapdragon / ARM)
-   from [Releases](https://github.com/JulianIvanov125/Ipod-Converter/releases/latest) and run it — for all users or just
-   for you; Start menu shortcut, uninstall from Settings → Apps. FFmpeg is included.
+   from [release 1.7.0](https://github.com/JulianIvanov125/Ipod-Converter/releases/tag/v1.7.0) and run it — for all users
+   or just for you; Start menu shortcut, uninstall from Settings → Apps. FFmpeg is included.
 2. The app is not signed: if SmartScreen warns, click **More info → Run anyway**.
 3. Installed with the Setup, the app checks for updates by itself (and from **Output → Check for Updates…**) and
-   installs a new version in one click, checking its SHA-256 first.
+   installs a new version in one click, checking its SHA-256 first. Windows builds come out only with major versions
+   (next: 2.0), so skip the notice about a release that has no Windows files.
 
 Prefer no installer? Take `iPod-Converter-<version>-Windows-<arch>.zip`, unzip it anywhere and run
 **iPod Converter.exe** (a zip copy only tells you about new versions).
