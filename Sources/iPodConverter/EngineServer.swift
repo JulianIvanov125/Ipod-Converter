@@ -6,6 +6,7 @@ import Foundation
 ///   → {"cmd":"add","paths":[…]}            → {"cmd":"set","ipod":"nano7","max":true,"out":"C:\\…"}
 ///   → {"cmd":"convert"}  {"cmd":"cancel"}  {"cmd":"clear"}  {"cmd":"remove","id":"…"}  {"cmd":"check","id":"…","on":false}
 ///   → {"cmd":"keep","id":"…"} (оставить эту копию)  {"cmd":"trashDups"} (лишние копии — в Корзину)
+///   ← {"type":"usage","event":"…","props":{…}} (анонимная статистика)
 ///   ← {"type":"state", …}  ← {"type":"message","text":"…","error":true}
 @MainActor
 final class EngineServer {
@@ -16,6 +17,8 @@ final class EngineServer {
     static func run() -> Never {
         let server = EngineServer()
         server.engine.onChange = { [weak server] in server?.scheduleState() }
+        // Анонимные события отправляет окно (в статическом движке нет сети) — и только с согласия.
+        Usage.sink = { [weak server] event, props in server?.emit(["type": "usage", "event": event, "props": props]) }
         server.sendState()
         // stdin читаем в отдельном потоке: readLine блокирует.
         Thread.detachNewThread {

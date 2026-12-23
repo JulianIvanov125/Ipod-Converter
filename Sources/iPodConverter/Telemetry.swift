@@ -6,15 +6,19 @@ import FoundationNetworking
 #endif
 
 /// Анонимная статистика через Aptabase (aptabase.com) — только с согласия, о котором спрашиваем при первом запуске.
-/// Раз в день уходит одно событие «app_started»: версия программы, ОС и её версия, модель Mac или дистрибутив
-/// Linux, язык. Ни файлов, ни путей, ни имён, ни постоянного ID устройства. IP Aptabase не хранит.
-/// Так видно, сколько человек пользуется программой и на каких версиях.
+/// Раз в день уходит «app_started»: версия программы, ОС и её версия, модель Mac или дистрибутив Linux, язык.
+/// С отдельного согласия (`usageKey`, спрашиваем с 1.8) — ещё события из Usage.swift: что конвертируют и что ломается.
+/// Ни файлов, ни путей, ни имён, ни ссылок, ни постоянного ID устройства. IP Aptabase не хранит.
 enum Telemetry {
     /// Публичный ключ приложения в Aptabase (A-EU-… / A-US-…). Пустой — статистика выключена и не спрашиваем.
     static let appKey = ProcessInfo.processInfo.environment["IPODCONVERTER_TELEMETRY_KEY"] ?? "A-US-1348338284"
 
     static let consentKey = "telemetry.consent"
+    /// Согласие на события Usage. Прежнее «да» (до 1.8) обещало только app_started — на него не распространяем.
+    static let usageKey = "telemetry.usage"
     private static let lastSentKey = "telemetry.lastSentDay"
+    /// Случайный номер запуска: связывает события одного запуска, между запусками не сохраняется.
+    private static let sessionId = String(Int(Date().timeIntervalSince1970) * 100_000_000 + Int.random(in: 0...99_999_999))
 
     static var configured: Bool { host != nil }
 
@@ -34,11 +38,33 @@ enum Telemetry {
         }
     }
 
-    /// Показать вопрос: ключ есть, а ответа ещё нет.
-    static var needsAsk: Bool { configured && consent == nil }
+    static var usageAllowed: Bool { consent == true && UserDefaults.standard.string(forKey: usageKey) == "yes" }
 
-    /// При запуске (и сразу после согласия): событие не чаще раза в день.
+    /// Показать вопрос: ключ есть, а ответа ещё нет — или «да» было дано на старый, меньший набор данных.
+    static var needsAsk: Bool { configured && needsAsk(consent: consent, usage: UserDefaults.standard.string(forKey: usageKey)) }
+    static func needsAsk(consent: Bool?, usage: String?) -> Bool {
+        consent == nil || (consent == true && usage == nil)
+    }
+
+    static var askMessage: String { consent == true ? L.telAskAgain + "\n\n" + L.telAskMessage : L.telAskMessage }
+
+    /// Ответ на вопрос (он перечисляет и события Usage).
+    static func answer(_ allow: Bool) {
+        if allow { UserDefaults.standard.set("yes", forKey: usageKey) }
+        consent = allow
+    }
+
+    /// Событие Usage — только с новым согласием.
+    static func track(_ event: String, _ props: [String: String]) {
+        guard configured, usageAllowed else { return }
+        Task {
+            if let error = await send(event, props: props) { AppLog.info("telemetry: \(event) not sent: \(error)") }
+        }
+    }
+
+    /// При запуске окна (и сразу после согласия): событие не чаще раза в день.
     static func appStarted() {
+        Task { @MainActor in Usage.sink = { track($0, $1) } }
         guard configured, consent == true else { return }
         let today = dayString(Date())
         guard UserDefaults.standard.string(forKey: lastSentKey) != today else { return }
@@ -52,13 +78,13 @@ enum Telemetry {
     /// Отправить событие; nil — принято, иначе текст ошибки. Aptabase на неверный ключ отвечает 200
     /// с полем "error" в JSON — поэтому смотрим и на код, и на ответ.
     /// IPODCONVERTER_TELEMETRY_DEBUG=1 помечает событие как отладочное — в Aptabase оно не смешивается с настоящими.
-    static func send(_ event: String) async -> String? {
+    static func send(_ event: String, props: [String: String] = [:]) async -> String? {
         guard let host, let url = URL(string: host + "/api/v0/events") else { return "no app key" }
         let debug = ProcessInfo.processInfo.environment["IPODCONVERTER_TELEMETRY_DEBUG"] == "1"
         let os = osInfo()
         let body: [[String: Any]] = [[
             "timestamp": timestamp(Date()),
-            "sessionId": String(Int(Date().timeIntervalSince1970) * 100_000_000 + Int.random(in: 0...99_999_999)),
+            "sessionId": sessionId,
             "eventName": event,
             "systemProps": [
                 "isDebug": debug,
@@ -70,7 +96,7 @@ enum Telemetry {
                 "sdkVersion": "ipodconverter-swift@1",
                 "deviceModel": os.device,
             ],
-            "props": [String: Any](),
+            "props": props,
         ]]
         guard let data = try? JSONSerialization.data(withJSONObject: body) else { return "bad body" }
         var req = URLRequest(url: url, timeoutInterval: 15)

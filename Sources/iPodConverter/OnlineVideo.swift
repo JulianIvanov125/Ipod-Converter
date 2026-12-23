@@ -504,7 +504,16 @@ final class OnlineDownloads {
     private func pump() {
         guard !running, let t = items.first(where: { $0.phase == .waiting }), let folder else { return }
         running = true
-        Task { await self.run(t, folder: folder); self.running = false; self.pump() }
+        Task {
+            await self.run(t, folder: folder)
+            switch t.phase {
+            case .done: Usage.downloaded(error: nil)
+            case .failed(let msg): Usage.downloaded(error: msg)
+            default: break                      // отменили
+            }
+            self.running = false
+            self.pump()
+        }
     }
 
     private func run(_ t: Item, folder: URL) async {

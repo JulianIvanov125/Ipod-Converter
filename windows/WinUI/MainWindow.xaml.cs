@@ -105,13 +105,13 @@ public sealed partial class MainWindow : Window
         {
             XamlRoot = Root.XamlRoot,
             Title = Strings.TelAskTitle,
-            Content = new TextBlock { Text = Strings.TelAskMessage, TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = Telemetry.AskMessage, TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = Strings.TelAllow,
             CloseButtonText = Strings.TelDeny,
             DefaultButton = ContentDialogButton.Primary,
         };
         var allow = await dialog.ShowAsync() == ContentDialogResult.Primary;
-        Telemetry.Consent = allow;   // при согласии сразу уходит app_started
+        Telemetry.Answer(allow);   // при согласии сразу уходит app_started
         TelemetryItem.IsChecked = allow;
     }
 
@@ -212,6 +212,11 @@ public sealed partial class MainWindow : Window
                 ShowInfo(text.Replace("done:", Strings.Done + ":"), Strings.ITunesHint, InfoBarSeverity.Success);
             else
                 ShowInfo(text, "", error ? InfoBarSeverity.Error : InfoBarSeverity.Informational);
+            return;
+        }
+        if (type == "usage")
+        {
+            if (o["event"]?.GetValue<string>() is { } name) Telemetry.Track(name, o["props"] as JsonObject);
             return;
         }
         if (type != "state") return;

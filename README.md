@@ -181,14 +181,23 @@ The log lives in `~/Library/Logs/iPod Converter/` (**Help → Show Log in Finder
 
 ## Anonymous usage statistics
 
-On first launch the app asks whether it may send anonymous usage statistics — nothing is sent unless you choose
-**Allow**. If you agree, it sends one event a day to [Aptabase](https://aptabase.com) (open-source, privacy-first
-analytics): app version, OS name and version, Mac model or Linux distribution and CPU type, interface language.
-No files, file names, paths, names, emails or device IDs; Aptabase does not store IP addresses. It only shows how
-many people use the app and on which versions. Change your answer any time: **iPod Converter → Send Anonymous Usage
-Statistics** on Mac, the **⋮** menu on Linux, **Output → Send Anonymous Usage Statistics** on Windows. The code is in
-[`Telemetry.swift`](Sources/iPodConverter/Telemetry.swift) (Mac, Linux) and
-[`Telemetry.cs`](windows/WinUI/Telemetry.cs) (Windows).
+The app asks whether it may send anonymous usage statistics — nothing is sent unless you choose **Allow**. If you
+agree, it sends these events to [Aptabase](https://aptabase.com) (open-source, privacy-first analytics):
+
+| When | What is sent |
+|---|---|
+| Once a day | App version, OS name and version, Mac model or Linux distribution and CPU type, interface language (these also accompany every event below) |
+| A conversion batch ends | iPod model, video or music, standard or maximum quality, rough number of files and of errors (1, 2-10, 11-50, 51+), type of error (for example `disk_full`) |
+| A download by link ends (Mac, Linux) | Worked or not, type of error (for example `http_403`) |
+| An iPod sync ends (Mac) | iPod model, by hand or automatic, worked or not |
+| Duplicates are moved to the Trash | Video or music, rough number of files |
+
+No file names, paths, artists, links, error texts, names, emails or device IDs; Aptabase does not store IP addresses.
+Events of one launch share a random number that is new every launch. If you agreed in version 1.7 or earlier, only the
+daily event is sent until you answer the new question. Change your answer any time: **iPod Converter → Send Anonymous
+Usage Statistics** on Mac, the **⋮** menu on Linux, **Output → Send Anonymous Usage Statistics** on Windows. The code
+is in [`Usage.swift`](Sources/iPodConverter/Usage.swift) (what is sent), [`Telemetry.swift`](Sources/iPodConverter/Telemetry.swift)
+(Mac, Linux) and [`Telemetry.cs`](windows/WinUI/Telemetry.cs) (Windows).
 
 ## Build from source
 

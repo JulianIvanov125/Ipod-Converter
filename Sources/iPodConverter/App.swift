@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Promo.runIfRequested() { return }
         if Stress.runIfRequested() { return }
         if CommandLine.arguments.contains("--telemetry-test") {
-            Task { print("telemetry:", await Telemetry.send("telemetry_test") ?? "ok"); exit(0) }
+            Task { print("telemetry:", await Telemetry.send("telemetry_test", props: ["kind": "test"]) ?? "ok"); exit(0) }
             return
         }
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"

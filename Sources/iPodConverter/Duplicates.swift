@@ -124,6 +124,7 @@ extension Store {
                 failed.append("\(t.url.lastPathComponent): \(error.localizedDescription)")
             }
         }
+        Usage.duplicatesRemoved(.music, count: moved)
         if failed.isEmpty {
             musicBatchStatus = (L.dupTrashed(moved), true)
         } else {
@@ -303,6 +304,7 @@ extension Store {
                 failed.append("\(v.url.lastPathComponent): \(error.localizedDescription)")
             }
         }
+        Usage.duplicatesRemoved(.video, count: moved)
         videoBatchStatus = failed.isEmpty
             ? (L.dupTrashed(moved), true)
             : (L.dupTrashFailed(moved, failed.count) + " " + failed.joined(separator: "; "), false)

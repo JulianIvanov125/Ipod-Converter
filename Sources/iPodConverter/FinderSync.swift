@@ -271,7 +271,7 @@ final class IPodSync {
             watcher = nil
             let models = IPodModel.allCases.filter(waiting.contains)
             waiting = []
-            for m in models where IPodDetector.shared.isConnected(m) { await sync(m) }
+            for m in models where IPodDetector.shared.isConnected(m) { await sync(m, auto: true) }
         }
     }
 
@@ -280,10 +280,10 @@ final class IPodSync {
     func syncNow(_ model: IPodModel) {
         guard !isWorking else { return }
         guard AXIsProcessTrusted() else { askPermission(); return }
-        Task { await sync(model) }
+        Task { await sync(model, auto: false) }
     }
 
-    private func sync(_ model: IPodModel) async {
+    private func sync(_ model: IPodModel, auto: Bool) async {
         guard !isWorking else { return }
         guard AXIsProcessTrusted() else {
             state = .needsPermission
@@ -313,9 +313,11 @@ final class IPodSync {
                 }
             }.value
             AppLog.info("Finder sync: \(confirmed ? "database updated" : "pressed, no database change seen")")
+            Usage.synced(auto: auto, model: model, result: confirmed ? "ok" : "unconfirmed")
             state = confirmed ? .done(L.syncDone(title)) : .failed(L.syncUnconfirmed)
         } catch {
             AppLog.error("Finder sync failed: \(error)")
+            Usage.synced(auto: auto, model: model, result: (error as? FinderSyncError).map { "\($0)" } ?? "other")
             state = .failed(L.syncProblem(error as? FinderSyncError ?? .noButton))
             if error as? FinderSyncError == .noName { NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory())) }
         }

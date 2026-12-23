@@ -110,10 +110,10 @@ struct ContentView: View {
             Text(L.permMessage)
         }
         .alert(L.telAskTitle, isPresented: $askTelemetry) {
-            Button(L.telAllow) { Telemetry.consent = true }
-            Button(L.telDeny, role: .cancel) { Telemetry.consent = false }
+            Button(L.telAllow) { Telemetry.answer(true) }
+            Button(L.telDeny, role: .cancel) { Telemetry.answer(false) }
         } message: {
-            Text(L.telAskMessage)
+            Text(Telemetry.askMessage)
         }
         .task {
             // Вопрос про статистику — один раз, когда окно уже открылось.

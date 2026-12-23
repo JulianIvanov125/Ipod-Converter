@@ -964,6 +964,7 @@ final class Store {
             failures.isEmpty ? nil : SupportReport.text(model: b.model, kind: "music", succeeded: ok, total: musicBatchTotal, failures: failures)
         }
         AppLog.info("Music batch for \(b.model.rawValue): \(summary)")
+        Usage.converted(.music, model: b.model, done: b.converted + b.kept, errors: failures.map(\.error))
         for f in failures { AppLog.error("Track failed: \(f.file) — \(f.stage): \(f.error)") }
         if failures.isEmpty { musicETA.learn() }
         musicETA = ETATracker()
@@ -1140,6 +1141,9 @@ final class Store {
     @ObservationIgnored private var videoBatchIDs: Set<UUID> = []
     @ObservationIgnored private var videoBatchModels: Set<IPodModel> = []
     @ObservationIgnored private var videoETA = ETATracker()
+    /// Итоги пачки по модели и качеству — для анонимной статистики.
+    private struct UsageKey: Hashable { let model: IPodModel; let max: Bool }
+    @ObservationIgnored private var videoUsage: [UsageKey: (done: Int, errors: [String])] = [:]
 
     var isVideoBusy: Bool { videoRunning > 0 || videoBatch.total > videoBatch.finished }
 
@@ -1185,6 +1189,9 @@ final class Store {
                     self.videoETA.drop(job.item.id)
                 } else {
                     self.videoBatch.finished += 1
+                    let key = UsageKey(model: job.model, max: job.settings.isMax)
+                    if case .failed(let msg)? = st { self.videoUsage[key, default: (0, [])].errors.append(msg) }
+                    else { self.videoUsage[key, default: (0, [])].done += 1 }
                     self.videoETA.finish(job.item.id)
                 }
                 self.pumpVideos()
@@ -1212,6 +1219,8 @@ final class Store {
             let title = videoBatchModels.count == 1 ? L.videoReady(videoBatchModels.first!.title) : L.videosReadyTitle
             Notifier.notify(title: title, body: body, fileURL: outputFolder)
         }
+        for (k, u) in videoUsage { Usage.converted(.video, model: k.model, max: k.max, done: u.done, errors: u.errors) }
+        videoUsage = [:]
         if failures.isEmpty { videoETA.learn() }
         videoETA = ETATracker()
         videoBatch = (0, 0, 0)

@@ -8,6 +8,7 @@ namespace IPodConverter;
 /// <summary>
 /// Анонимная статистика через Aptabase (aptabase.com) — только с согласия, о котором спрашиваем при первом запуске.
 /// Раз в день уходит одно событие «app_started»: версия программы, версия Windows, тип процессора, язык.
+/// С отдельного согласия (спрашиваем с 1.8) — ещё события движка из Usage.swift: что конвертируют и что ломается.
 /// Ни файлов, ни путей, ни имён, ни постоянного ID устройства; IP Aptabase не хранит.
 /// То же, что Sources/iPodConverter/Telemetry.swift на Mac и Linux (в статическом движке Windows нет сети, поэтому шлёт окно).
 /// </summary>
@@ -21,8 +22,35 @@ public static class Telemetry
 
     public static bool Configured => Host != null;
 
-    /// <summary>Показать вопрос: ключ есть, а ответа ещё нет.</summary>
-    public static bool NeedsAsk => Configured && Consent == null;
+    /// <summary>Показать вопрос: ключ есть, а ответа ещё нет — или «да» было дано на старый, меньший набор данных.</summary>
+    public static bool NeedsAsk => Configured && (Consent == null || (Consent == true && Read("usage") == null));
+
+    public static string AskMessage => Consent == true ? Strings.TelAskAgain + "\n\n" + Strings.TelAskMessage : Strings.TelAskMessage;
+
+    /// <summary>Ответ на вопрос (он перечисляет и события движка).</summary>
+    public static void Answer(bool allow)
+    {
+        if (allow) Write("usage", "yes");
+        Consent = allow;
+    }
+
+    /// <summary>Событие движка — только с новым согласием.</summary>
+    public static void Track(string eventName, JsonObject? props)
+    {
+        if (!Configured || Consent != true || Read("usage") != "yes") return;
+        var copy = new JsonObject();
+        foreach (var (key, value) in props ?? new JsonObject())
+            if (value is JsonValue v && v.TryGetValue<string>(out var text)) copy[key] = text;
+        _ = Task.Run(async () =>
+        {
+            var error = await SendAsync(eventName, copy);
+            if (error != null) Log($"telemetry: {eventName} not sent: {error}");
+        });
+    }
+
+    /// <summary>Случайный номер запуска: связывает события одного запуска, между запусками не сохраняется.</summary>
+    private static readonly string SessionId =
+        ((long)(DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds * 100_000_000L + Random.Shared.NextInt64(0, 100_000_000)).ToString();
 
     private static string StateFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "iPod Converter", "telemetry.json");
@@ -56,18 +84,17 @@ public static class Telemetry
     /// <summary>Отправить событие; null — принято, иначе текст ошибки. Aptabase на неверный ключ отвечает 200
     /// с полем "error" в JSON — поэтому смотрим и на код, и на ответ.
     /// IPODCONVERTER_TELEMETRY_DEBUG=1 помечает событие как отладочное.</summary>
-    public static async Task<string?> SendAsync(string eventName)
+    public static async Task<string?> SendAsync(string eventName, JsonObject? props = null)
     {
         if (Host is not { } host) return "no app key";
         var now = DateTime.UtcNow;
-        var sessionId = (long)(now - DateTime.UnixEpoch).TotalSeconds * 100_000_000L + Random.Shared.NextInt64(0, 100_000_000);
         var osVersion = $"{Environment.OSVersion.Version.Major}.{Environment.OSVersion.Version.Minor}.{Environment.OSVersion.Version.Build}";
         // new JsonArray(JsonNode) — без рефлексии: окно собирается с обрезкой .NET.
         var body = new JsonArray(
             new JsonObject
             {
                 ["timestamp"] = now.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
-                ["sessionId"] = sessionId.ToString(),
+                ["sessionId"] = SessionId,
                 ["eventName"] = eventName,
                 ["systemProps"] = new JsonObject
                 {
@@ -80,7 +107,7 @@ public static class Telemetry
                     ["sdkVersion"] = "ipodconverter-winui@1",
                     ["deviceModel"] = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64",
                 },
-                ["props"] = new JsonObject(),
+                ["props"] = props ?? new JsonObject(),
             });
         try
         {

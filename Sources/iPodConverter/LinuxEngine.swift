@@ -132,7 +132,9 @@ final class LinuxEngine {
         while !autoQueue.isEmpty && !cancelRequested {
             let v = autoQueue.removeFirst()
             guard videos.contains(where: { $0.id == v.id }), v.state == .ready else { continue }
-            _ = await convert(v, ffmpeg: ffmpeg)
+            let max = settings.isMax, m = model
+            if await convert(v, ffmpeg: ffmpeg) { Usage.converted(.video, model: m, max: max, done: 1, errors: []) }
+            else if case .failed(let msg) = v.state { Usage.converted(.video, model: m, max: max, done: 0, errors: [msg]) }
         }
         if cancelRequested { autoQueue = [] }
         running = false
@@ -245,6 +247,7 @@ final class LinuxEngine {
                 failed.append("\(v.url.lastPathComponent): \(error.localizedDescription)")
             }
         }
+        Usage.duplicatesRemoved(.video, count: moved)
         onChange?()
         return (moved, failed)
     }
@@ -310,12 +313,18 @@ final class LinuxEngine {
         for t in ts { t.state = .queued }
         onChange?()
         var done = 0, failed = 0
+        var videoErrors: [String] = [], trackErrors: [String] = []
+        let usageModel = model, usageMax = settings.isMax
         for t in ts where !cancelRequested {
-            if await convert(t, ffmpeg: ffmpeg) { done += 1 } else if case .failed = t.state { failed += 1 }
+            if await convert(t, ffmpeg: ffmpeg) { done += 1 } else if case .failed(let msg) = t.state { trackErrors.append(msg) }
         }
+        let tracksDone = done
         for v in vs where !cancelRequested {
-            if await convert(v, ffmpeg: ffmpeg) { done += 1 } else if case .failed = v.state { failed += 1 }
+            if await convert(v, ffmpeg: ffmpeg) { done += 1 } else if case .failed(let msg) = v.state { videoErrors.append(msg) }
         }
+        failed = trackErrors.count + videoErrors.count
+        Usage.converted(.music, model: usageModel, done: tracksDone, errors: trackErrors)
+        Usage.converted(.video, model: usageModel, max: usageMax, done: done - tracksDone, errors: videoErrors)
         for v in vs where v.state == .queued { v.state = .ready }
         for t in ts where t.state == .queued { t.state = .ready }
         running = false

@@ -295,10 +295,10 @@ final class LinuxWindow {
 
     private func askTelemetry() {
         let answer = { [unowned self] (yes: Bool) in
-            Telemetry.consent = yes
+            Telemetry.answer(yes)
             cg_check_set(self.telemetryCheck, yes ? 1 : 0)
         }
-        cg_ask(window, L.telAskTitle, L.telAskMessage, L.telAllow, L.telDeny, runPlain,
+        cg_ask(window, L.telAskTitle, Telemetry.askMessage, L.telAllow, L.telDeny, runPlain,
                Callbacks.id { answer(true) }, Callbacks.id { answer(false) })
     }
 

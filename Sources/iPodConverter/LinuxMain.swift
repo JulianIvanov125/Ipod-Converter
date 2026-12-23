@@ -46,7 +46,7 @@ enum LinuxMain {
         #if os(Linux)
         case "telemetry-test":
             // Одно отладочное событие в Aptabase — проверка ключа и сети.
-            let error = await Telemetry.send("telemetry_test")
+            let error = await Telemetry.send("telemetry_test", props: ["kind": "test"])
             print("telemetry: \(error ?? "ok")")
             return error == nil ? 0 : 1
         case "update":
