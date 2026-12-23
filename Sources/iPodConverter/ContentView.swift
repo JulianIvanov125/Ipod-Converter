@@ -1074,6 +1074,9 @@ struct LinkDownloadBar: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .help(L.dlHelp)
+                Button(action: store.openDownloads) { Image(systemName: "folder") }
+                    .help(L.dlOpenFolder)
+                    .accessibilityLabel(L.dlOpenFolder)
             }
             if wrong {
                 Text(L.dlNotLink).font(.system(size: 11)).foregroundStyle(.red)

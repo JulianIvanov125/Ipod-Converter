@@ -704,8 +704,15 @@ final class Store {
 
     // MARK: - Загрузка по ссылке
 
-    /// Папка для скачанных оригиналов: «iPod Converter Video/Downloads».
-    var downloadsFolder: URL { outputFolder.appendingPathComponent("Downloads", isDirectory: true) }
+    /// Скачанные оригиналы остаются для просмотра на компьютере: «Фильмы/YouTube Downloads».
+    var downloadsFolder: URL {
+        FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("YouTube Downloads", isDirectory: true)
+    }
+
+    func openDownloads() {
+        try? FileManager.default.createDirectory(at: downloadsFolder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(downloadsFolder)
+    }
 
     /// Скачать по ссылкам (видео или плейлисты) и сразу конвертировать под открытый iPod.
     @discardableResult

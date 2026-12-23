@@ -290,7 +290,8 @@ enum YTDLP {
             "-f", "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
             "--merge-output-format", "mp4",
             "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg",
-            "-P", folder.path,
+            // Недокачанные части и превью — тоже в .meta: в самой папке только готовые видео.
+            "-P", folder.path, "-P", "temp:.meta/tmp",
             "-o", "%(title).150B [%(id)s].%(ext)s",
             "-o", "infojson:.meta/%(id)s",
             "-o", "thumbnail:.meta/%(id)s",

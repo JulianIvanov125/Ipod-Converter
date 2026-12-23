@@ -948,6 +948,7 @@ enum L {
 extension L {
     static var dlPlaceholder: String { t("Paste a YouTube link — a video or a playlist", "Вставьте ссылку на YouTube — ролик или плейлист", "Вставте посилання на YouTube — ролик або плейлист", "Устаўце спасылку на YouTube — ролік або плэйліст") }
     static var dlButton: String { t("Download", "Скачать", "Завантажити", "Спампаваць") }
+    static var dlOpenFolder: String { t("Open downloaded originals (Movies › YouTube Downloads)", "Открыть скачанные оригиналы (Фильмы › YouTube Downloads)", "Відкрити завантажені оригінали (Фільми › YouTube Downloads)", "Адкрыць спампаваныя арыгіналы (Фільмы › YouTube Downloads)") }
     static var dlHelp: String { t("Downloads the video with yt-dlp, then converts it for the selected iPod with title, artist and cover from YouTube. Download only videos you have the right to keep.",
                                   "Скачивает ролик через yt-dlp и сразу конвертирует под выбранный iPod: название, исполнитель и обложка — с YouTube. Скачивайте только то, что вам можно сохранять.",
                                   "Завантажує ролик через yt-dlp і одразу конвертує під обраний iPod: назва, виконавець і обкладинка — з YouTube. Завантажуйте лише те, що вам можна зберігати.",

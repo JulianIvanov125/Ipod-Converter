@@ -102,6 +102,7 @@ import Testing
         #expect(a.contains("--no-playlist") && !a.contains("--yes-playlist"))
         #expect(a.suffix(2) == ["--", "https://www.youtube.com/watch?v=abc&list=PL1"])
         #expect(a.contains("--ffmpeg-location") && !a.contains("--js-runtimes"))
+        #expect(a.contains("/tmp/d") && a.contains("temp:.meta/tmp"), "unfinished parts stay out of the visible folder")
         let p = YTDLP.arguments(link: "https://www.youtube.com/playlist?list=PL1", folder: URL(fileURLWithPath: "/tmp/d"), ffmpegDir: nil, js: ("node", "/usr/bin/node"))
         #expect(p.contains("--yes-playlist") && p.contains("node:/usr/bin/node") && !p.contains("--ffmpeg-location"))
     }
