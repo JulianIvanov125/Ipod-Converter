@@ -27,9 +27,11 @@ struct OnlineVideoInfo: Decodable, Equatable {
     var releaseYear: Int?
     var categories: [String]?
     var webpageURL: String?
+    var width: Int?
+    var height: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, track, artist, artists, creator, channel, uploader, duration, categories
+        case id, title, track, artist, artists, creator, channel, uploader, duration, categories, width, height
         case uploadDate = "upload_date", releaseYear = "release_year", webpageURL = "webpage_url"
     }
 
@@ -284,10 +286,15 @@ enum YTDLP {
 
     /// Аргументы yt-dlp. Видео — не выше 1080p и лучше H.264 (из 1080p сжатие под iPod чище, чем из 720p; 4K только дольше качать и
     /// конвертировать), звук m4a. Метаданные и превью — в скрытую папку .meta рядом.
-    static func arguments(link: String, folder: URL, ffmpegDir: String?, js: (name: String, path: String)?) -> [String] {
+    static func arguments(link: String, folder: URL, ffmpegDir: String?, js: (name: String, path: String)?,
+                          upTo4K: Bool = false) -> [String] {
+        // Выше 1080p H.264 на YouTube не бывает: берём AV1 (его открывает QuickTime на новых Mac), иначе VP9.
+        let best = !upTo4K ? "" : [1440, 1080].map {
+            "bv*[height>\($0)][height<=2160][vcodec^=av01]+ba[ext=m4a]/bv*[height>\($0)][height<=2160]+ba[ext=m4a]/"
+        }.joined()
         var a = [
             "--ignore-config", "--no-mtime", "--newline", "--progress", "--no-colors",
-            "-f", "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
+            "-f", best + "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
             "--merge-output-format", "mp4",
             "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg",
             // Недокачанные части и превью — тоже в .meta: в самой папке только готовые видео.
@@ -300,6 +307,8 @@ enum YTDLP {
             "--print", "after_move:[file] %(id)s %(filepath)s",
         ]
         a.append(isPlaylistOnly(link) ? "--yes-playlist" : "--no-playlist")
+        // Имя файла то же, что у 1080p: без этого yt-dlp оставил бы уже скачанную версию похуже.
+        if upTo4K { a.append("--force-overwrites") }
         if let ffmpegDir { a += ["--ffmpeg-location", ffmpegDir] }
         if let js { a += ["--js-runtimes", "\(js.name):\(js.path)"] }
         a += ["--", link]
@@ -432,7 +441,8 @@ final class OnlineDownloads {
         var phase: Phase = .waiting
         var files = 0
         fileprivate var job: OnlineDownloadJob?
-        init(link: String) { self.link = link; self.title = link }
+        let upTo4K: Bool
+        init(link: String, upTo4K: Bool) { self.link = link; self.title = link; self.upTo4K = upTo4K }
 
         var isActive: Bool {
             switch phase {
@@ -453,9 +463,9 @@ final class OnlineDownloads {
 
     /// Поставить ссылки в очередь (по строке на ссылку). Возвращает, сколько принято.
     @discardableResult
-    func enqueue(_ text: String, folder: URL) -> Int {
+    func enqueue(_ text: String, folder: URL, upTo4K: Bool = false) -> Int {
         let links = text.split(whereSeparator: { $0.isWhitespace }).map(String.init).filter(YTDLP.isLink)
-        for l in links { items.append(Item(link: l)) }
+        for l in links { items.append(Item(link: l, upTo4K: upTo4K)) }
         self.folder = folder
         onChange?()
         pump()
@@ -514,7 +524,8 @@ final class OnlineDownloads {
         #endif
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let ffmpegDir = FFmpeg.tool("ffmpeg").map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
-        let args = YTDLP.arguments(link: t.link, folder: folder, ffmpegDir: ffmpegDir, js: YTDLP.jsRuntime())
+        let args = YTDLP.arguments(link: t.link, folder: folder, ffmpegDir: ffmpegDir, js: YTDLP.jsRuntime(),
+                                   upTo4K: t.upTo4K)
         AppLog.info("Download: \(t.link)")
         var attempt = 0
         var job = OnlineDownloadJob()

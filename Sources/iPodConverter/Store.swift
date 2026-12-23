@@ -709,6 +709,9 @@ final class Store {
         FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("YouTube Downloads", isDirectory: true)
     }
 
+    /// Что скачано: список с поиском, из него же — к файлу в Finder.
+    @ObservationIgnored private(set) lazy var downloadHistory = DownloadHistory(store: DownloadHistory.defaultStore, folder: downloadsFolder)
+
     func openDownloads() {
         try? FileManager.default.createDirectory(at: downloadsFolder, withIntermediateDirectories: true)
         NSWorkspace.shared.open(downloadsFolder)
@@ -718,11 +721,12 @@ final class Store {
     @discardableResult
     func download(_ text: String) -> Int {
         guard hasIPod, ensureDestination() else { return 0 }
-        return downloads.enqueue(text, folder: downloadsFolder)
+        return downloads.enqueue(text, folder: downloadsFolder, upTo4K: UserDefaults.standard.bool(forKey: "download4K"))
     }
 
     /// Ролик скачан: в список видео с тегами и обложкой с сайта, затем в очередь конвертации.
     func addDownloaded(_ v: OnlineVideo) {
+        if !CommandLine.arguments.contains(where: { $0.hasPrefix("--selftest") }) { downloadHistory.add(v) }
         let path = Self.realPath(v.file)
         if let old = items.first(where: { Self.realPath($0.url) == path }) {
             if !old.isConverting, old.usedModel != model { convert(old) }

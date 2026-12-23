@@ -42,7 +42,8 @@ page — see [Windows](#windows) and [Linux](#linux).
   [yt-dlp](https://github.com/yt-dlp/yt-dlp) and converted for the selected iPod right away, with the title,
   artist, year and cover taken from the video page (shown in Music, not only in the file). yt-dlp is not bundled:
   it is fetched from its official GitHub releases on first use and checked against the release's SHA-256 sums.
-  On the Mac the originals (up to 1080p) stay in `Movies/YouTube Downloads` to watch on the computer.
+  On the Mac the originals (up to 1080p, or up to 4K with the **4K** checkbox) stay in `Movies/YouTube Downloads` to watch on the computer;
+  the download history finds a clip by title and shows its file in Finder.
   Download only videos you have the right to keep
 - Checkboxes, type filter, change the type of many videos at once
 - Custom output settings on top of the preset: MP4/MOV, HEVC, up to 1080p, video and audio bitrate

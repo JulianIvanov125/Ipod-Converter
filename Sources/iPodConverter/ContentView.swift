@@ -1055,6 +1055,8 @@ struct VideoToolbar: View {
 /// Поле для ссылки на YouTube (ролик или плейлист) и строки загрузок с прогрессом.
 struct LinkDownloadBar: View {
     @Bindable var store: Store
+    @AppStorage("download4K") private var upTo4K = false
+    @State private var showHistory = false
     @State private var link = ""
     @State private var wrong = false
 
@@ -1074,6 +1076,10 @@ struct LinkDownloadBar: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .help(L.dlHelp)
+                Toggle("4K", isOn: $upTo4K).toggleStyle(.checkbox).help(L.dl4KHelp)
+                Button { showHistory = true } label: { Image(systemName: "clock.arrow.circlepath") }
+                    .help(L.dhTitle)
+                    .accessibilityLabel(L.dhTitle)
                 Button(action: store.openDownloads) { Image(systemName: "folder") }
                     .help(L.dlOpenFolder)
                     .accessibilityLabel(L.dlOpenFolder)
@@ -1092,6 +1098,7 @@ struct LinkDownloadBar: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 8)
+        .sheet(isPresented: $showHistory) { DownloadHistoryView(store: store) }
     }
 
     private func start() {

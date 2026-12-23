@@ -104,6 +104,9 @@ import Testing
         #expect(a.contains("--ffmpeg-location") && !a.contains("--js-runtimes"))
         #expect(a.contains("/tmp/d") && a.contains("temp:.meta/tmp"), "unfinished parts stay out of the visible folder")
         let p = YTDLP.arguments(link: "https://www.youtube.com/playlist?list=PL1", folder: URL(fileURLWithPath: "/tmp/d"), ffmpegDir: nil, js: ("node", "/usr/bin/node"))
+        let k = YTDLP.arguments(link: "https://youtu.be/abc", folder: URL(fileURLWithPath: "/tmp/d"), ffmpegDir: nil, js: nil, upTo4K: true)
+        #expect(k[k.firstIndex(of: "-f")! + 1].hasPrefix("bv*[height>1440][height<=2160][vcodec^=av01]") && k.contains("--force-overwrites"))
+        #expect(a[a.firstIndex(of: "-f")! + 1].hasPrefix("bv*[height<=1080]") && !a.contains("--force-overwrites"))
         #expect(p.contains("--yes-playlist") && p.contains("node:/usr/bin/node") && !p.contains("--ffmpeg-location"))
     }
 
