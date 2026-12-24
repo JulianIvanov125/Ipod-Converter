@@ -104,10 +104,22 @@ import Testing
         #expect(a.contains("--ffmpeg-location") && !a.contains("--js-runtimes"))
         #expect(a.contains("/tmp/d") && a.contains("temp:.meta/tmp"), "unfinished parts stay out of the visible folder")
         let p = YTDLP.arguments(link: "https://www.youtube.com/playlist?list=PL1", folder: URL(fileURLWithPath: "/tmp/d"), ffmpegDir: nil, js: ("node", "/usr/bin/node"))
-        let k = YTDLP.arguments(link: "https://youtu.be/abc", folder: URL(fileURLWithPath: "/tmp/d"), ffmpegDir: nil, js: nil, upTo4K: true)
-        #expect(k[k.firstIndex(of: "-f")! + 1].hasPrefix("bv*[height>1440][height<=2160][vcodec^=av01]") && k.contains("--force-overwrites"))
-        #expect(a[a.firstIndex(of: "-f")! + 1].hasPrefix("bv*[height<=1080]") && !a.contains("--force-overwrites"))
+        let k = YTDLP.arguments(link: "https://youtu.be/abc", folder: URL(fileURLWithPath: "/tmp/d"), ffmpegDir: nil, js: nil, upTo4K: true, av1: true)
+        #expect(k[k.firstIndex(of: "-f")! + 1].hasPrefix("bv*[height>1440][height<=2160][dynamic_range=?SDR][vcodec^=av01]") && k.contains("--force-overwrites"))
+        #expect(!a.contains("--force-overwrites"))
         #expect(p.contains("--yes-playlist") && p.contains("node:/usr/bin/node") && !p.contains("--ffmpeg-location"))
+    }
+
+    @Test func picksResolutionFirstThenAV1() {
+        let f = YTDLP.formats(upTo4K: false, av1: true).components(separatedBy: "/")
+        #expect(f[0].hasPrefix("bv*[height>720][height<=1080]") && f[0].contains("av01"))
+        #expect(f[1].hasPrefix("bv*[height>720][height<=1080]") && f[1].contains("avc1"))   // 1080p H.264 лучше, чем 720p AV1
+        #expect(f[2].hasPrefix("bv*[height>480][height<=720]") && f[2].contains("av01"))
+        #expect(f.last == "b" && !f.joined().contains("2160"))
+        // Mac без декодера AV1 (M1, M2): только H.264, как раньше.
+        let old = YTDLP.formats(upTo4K: false, av1: false)
+        #expect(old.hasPrefix("bv*[height<=1080][vcodec^=avc1]") && !old.contains("av01"))
+        #expect(!YTDLP.formats(upTo4K: true, av1: false).contains("av01"))
     }
 
     @Test func linksAreRecognised() {

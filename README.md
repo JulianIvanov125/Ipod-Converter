@@ -43,7 +43,8 @@ Linux packages are on the same [Releases](https://github.com/JulianIvanov125/Ipo
   [yt-dlp](https://github.com/yt-dlp/yt-dlp) and converted for the selected iPod right away, with the title,
   artist, year and cover taken from the video page (shown in Music, not only in the file). yt-dlp is not bundled:
   it is fetched from its official GitHub releases on first use and checked against the release's SHA-256 sums.
-  On the Mac the originals (up to 1080p, or up to 4K with the **4K** checkbox) stay in `Movies/YouTube Downloads` to watch on the computer;
+  On the Mac the originals (up to 1080p, or up to 4K with the **4K** checkbox) stay in `Movies/YouTube Downloads` to watch on the computer,
+  in AV1 on Macs that play it (M3 and newer): YouTube's H.264 is much softer, most of all at 720p and below;
   the download history finds a clip by title and shows its file in Finder.
   Download only videos you have the right to keep
 - Checkboxes, type filter, change the type of many videos at once

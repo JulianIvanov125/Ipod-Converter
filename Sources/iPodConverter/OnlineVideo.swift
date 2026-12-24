@@ -7,6 +7,9 @@ import FoundationNetworking
 #if canImport(CryptoKit)
 import CryptoKit
 #endif
+#if os(macOS)
+import VideoToolbox
+#endif
 
 // Загрузка видео по ссылке (YouTube и другие сайты) через yt-dlp — как youtube-dl: видео берётся так же,
 // как его получает браузер, без обхода DRM. yt-dlp (Unlicense) не лежит ни в репозитории, ни в DMG:
@@ -284,17 +287,46 @@ enum YTDLP {
         return true
     }
 
-    /// Аргументы yt-dlp. Видео — не выше 1080p и лучше H.264 (из 1080p сжатие под iPod чище, чем из 720p; 4K только дольше качать и
-    /// конвертировать), звук m4a. Метаданные и превью — в скрытую папку .meta рядом.
+    /// Откроет ли AV1 сам компьютер. На Mac QuickTime показывает его только с аппаратным декодером (M3 и новее);
+    /// на Linux плееры и ffmpeg декодируют программно. Конвертируем AV1 мы в любом случае.
+    static let playsAV1: Bool = {
+        #if os(macOS)
+        VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
+        #elseif os(Linux)
+        true
+        #else
+        false
+        #endif
+    }()
+
+    /// Какой вариант брать (-f). Сначала разрешение, при равном — AV1: на YouTube H.264 сжат куда хуже,
+    /// особенно до 720p (VMAF против 4K-оригинала: 720p — 87 у AV1 и 65 у H.264; 1080p — 92 и 89).
+    /// VP9 до 1080p не берём, пока есть другое: QuickTime его не открывает. HDR не берём: цвета на iPod были бы блёклыми.
+    static func formats(upTo4K: Bool, av1: Bool) -> String {
+        let audio = "+ba[ext=m4a]"
+        var f: [String] = []
+        for (above, to) in upTo4K ? [(1440, 2160), (1080, 1440)] : [] {
+            // Выше 1080p H.264 на YouTube не бывает.
+            let v = "bv*[height>\(above)][height<=\(to)][dynamic_range=?SDR]"
+            f += (av1 ? [v + "[vcodec^=av01]" + audio] : []) + [v + audio]
+        }
+        if av1 {
+            for (above, to) in [(720, 1080), (480, 720), (0, 480)] {
+                let v = "bv*[height>\(above)][height<=\(to)]"
+                f += [v + "[dynamic_range=?SDR][vcodec^=av01]" + audio, v + "[vcodec^=avc1]" + audio]
+            }
+        }
+        f += ["bv*[height<=1080][vcodec^=avc1]" + audio, "bv*[height<=1080]+ba", "b[height<=1080]", "bv*+ba", "b"]
+        return f.joined(separator: "/")
+    }
+
+    /// Аргументы yt-dlp. Видео — до 1080p (из 1080p сжатие под iPod чище, чем из 720p) или, по желанию, до 4K,
+    /// звук m4a. Метаданные и превью — в скрытую папку .meta рядом.
     static func arguments(link: String, folder: URL, ffmpegDir: String?, js: (name: String, path: String)?,
-                          upTo4K: Bool = false) -> [String] {
-        // Выше 1080p H.264 на YouTube не бывает: берём AV1 (его открывает QuickTime на новых Mac), иначе VP9.
-        let best = !upTo4K ? "" : [1440, 1080].map {
-            "bv*[height>\($0)][height<=2160][vcodec^=av01]+ba[ext=m4a]/bv*[height>\($0)][height<=2160]+ba[ext=m4a]/"
-        }.joined()
+                          upTo4K: Bool = false, av1: Bool = playsAV1) -> [String] {
         var a = [
             "--ignore-config", "--no-mtime", "--newline", "--progress", "--no-colors",
-            "-f", best + "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
+            "-f", formats(upTo4K: upTo4K, av1: av1),
             "--merge-output-format", "mp4",
             "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg",
             // Недокачанные части и превью — тоже в .meta: в самой папке только готовые видео.
@@ -533,13 +565,15 @@ final class OnlineDownloads {
         #endif
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let ffmpegDir = FFmpeg.tool("ffmpeg").map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
-        let args = YTDLP.arguments(link: t.link, folder: folder, ffmpegDir: ffmpegDir, js: YTDLP.jsRuntime(),
-                                   upTo4K: t.upTo4K)
+        let js = YTDLP.jsRuntime()
         AppLog.info("Download: \(t.link)")
         var attempt = 0
         var job = OnlineDownloadJob()
         var status: Int32 = -1
         while true {
+            // На последней попытке — H.264: если YouTube упорно не отдаёт AV1, другой файл обычно проходит.
+            let args = YTDLP.arguments(link: t.link, folder: folder, ffmpegDir: ffmpegDir, js: js, upTo4K: t.upTo4K,
+                                       av1: YTDLP.playsAV1 && attempt < YTDLP.retryDelays.count)
             job = OnlineDownloadJob()
             t.job = job
             t.phase = .downloading(0); onChange?()
