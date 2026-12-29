@@ -654,6 +654,15 @@ enum L {
     }
     static var lyricsNotSynced: String { t("Lyrics without timing", "Текст без синхронизации", "Текст без синхронізації", "Тэкст без сінхранізацыі") }
 
+    // Постеры видео
+    static var posters: String { t("Posters", "Постеры", "Постери", "Постары") }
+    static var postersHelp: String {
+        t("Official posters for films and TV series become the cover instead of a video frame. Only the title, and for films the year, is sent: series to TVmaze (tvmaze.com), films to Wikipedia. If nothing is found, the frame stays.",
+          "Обложкой фильмов и сериалов становится официальный постер вместо кадра из видео. Отправляется только название, у фильма ещё год: сериалы — в TVmaze (tvmaze.com), фильмы — в Википедию. Не нашлось — остаётся кадр.",
+          "Обкладинкою фільмів і серіалів стає офіційний постер замість кадру з відео. Надсилається лише назва, у фільму ще рік: серіали — до TVmaze (tvmaze.com), фільми — до Вікіпедії. Не знайшлося — залишається кадр.",
+          "Вокладкай фільмаў і серыялаў становіцца афіцыйны постар замест кадра з відэа. Адпраўляецца толькі назва, у фільма яшчэ год: серыялы — у TVmaze (tvmaze.com), фільмы — у Вікіпедыю. Не знайшлося — застаецца кадр.")
+    }
+
     // Теги из интернета
     static var metaToggle: String { t("Fill tags", "Дополнять теги", "Доповнювати теги", "Дапаўняць тэгі") }
     static var metaHelp: String {

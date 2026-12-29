@@ -171,7 +171,7 @@ final class EngineServer {
         }
         if let i = v.info { d["detail"] = videoDetail(i) }
         if let o = v.outInfo { d["after"] = videoDetail(o) }
-        if let c = v.cover { d["cover"] = c.path }
+        if let c = v.poster ?? v.cover { d["cover"] = c.path }
         return d
     }
 

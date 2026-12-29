@@ -42,6 +42,10 @@ This project is not affiliated with or endorsed by Apple.
 
 Online services used at runtime (optional, can be turned off in the app):
 - iTunes Search API — filling missing track tags and covers
+- TVmaze (https://www.tvmaze.com) — posters of TV series; data licensed under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- Wikipedia (https://www.wikipedia.org) — film posters; most are non-free images owned by the film's rights holders,
+  the app only downloads them to the user's own computer and does not distribute them
 - LRCLIB (lrclib.net) — synced lyrics
 
 ## dav1d license

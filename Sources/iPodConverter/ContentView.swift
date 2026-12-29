@@ -216,6 +216,7 @@ struct ContentView: View {
 
             IPodStorageBadge(store: store)
             SyncGuideButton(store: store)
+            PosterToggle(store: store)
             Toggle(isOn: $store.addToMusic) {
                 Text(L.toLibrary(store.model.playlistName))
                     .font(.system(size: 12))
@@ -1182,6 +1183,20 @@ extension VideoCategory {
         case .film: "film"
         case .serial: "tv"
         }
+    }
+}
+
+/// Искать постеры фильмов и сериалов в интернете.
+struct PosterToggle: View {
+    let store: Store
+    @AppStorage("videoPosters") private var on = true
+
+    var body: some View {
+        Toggle(isOn: $on) { Text(L.posters).font(.system(size: 12)) }
+            .toggleStyle(.checkbox)
+            .controlSize(.small)
+            .help(L.postersHelp)
+            .onChange(of: on) { store.items.forEach { $0.showPoster() } }
     }
 }
 

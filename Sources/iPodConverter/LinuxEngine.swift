@@ -26,6 +26,14 @@ final class LinuxVideo: VideoDupItem {
     var info: MediaInfo?
     var meta: VideoMeta?
     var cover: URL?
+    /// Официальный постер фильма или сериала — вместо кадра из видео.
+    var poster: URL?
+    var hasOwnPoster = false
+    /// Какой постер искать; nil — оставляем обложку ролика или кадр.
+    var posterQuery: PosterQuery? {
+        guard Posters.enabled, online == nil, !hasOwnPoster, let meta, let info else { return nil }
+        return PosterQuery(meta: meta, duration: info.duration)
+    }
     /// Скачано по ссылке: теги и обложка — с сайта.
     var online: OnlineVideo?
     /// Готовый файл, перечитанный после конвертации, — для «было → стало».
@@ -188,9 +196,14 @@ final class LinuxEngine {
                 let info = try await FFmpeg.probe(v.url)
                 v.info = info
                 v.meta = v.online.map { OnlineMeta.meta($0.info) } ?? VideoClassifier.guess(url: v.url, info: info)
-                if let cover = v.online?.cover {
-                    v.cover = cover                 // обложка с сайта
-                } else if let jpeg = await FFmpeg.preview(v.url, info: info) {
+                var jpeg: Data?
+                if let raw = v.online?.cover.flatMap({ try? Data(contentsOf: $0) }) {
+                    jpeg = await FFmpeg.coverJPEG(raw)          // обложка с сайта
+                } else {
+                    jpeg = await FFmpeg.preview(v.url, info: info)
+                    if info.coverStreamIndex != nil, let h = jpeg.flatMap(JPEGHeader.init) { v.hasOwnPoster = h.height > h.width }
+                }
+                if let jpeg {
                     let f = FileManager.default.temporaryDirectory
                         .appendingPathComponent("iPodConverter", isDirectory: true)
                         .appendingPathComponent("\(v.id.uuidString).jpg")
@@ -198,6 +211,7 @@ final class LinuxEngine {
                     if (try? jpeg.write(to: f)) != nil { v.cover = f }
                 }
                 v.state = .ready
+                showPoster(v)
             } catch {
                 v.state = .failed(error.localizedDescription)
             }
@@ -212,6 +226,20 @@ final class LinuxEngine {
             }
             onChange?()
         }
+    }
+
+    /// Постер ищем, не задерживая список: в строке сначала кадр, потом постер.
+    private func showPoster(_ v: LinuxVideo) {
+        guard let q = v.posterQuery else { v.poster = nil; return }
+        Task {
+            v.poster = await Posters.shared.poster(for: q)
+            if v.poster != nil { onChange?() }
+        }
+    }
+
+    var findPosters: Bool {
+        get { Posters.enabled }
+        set { Posters.enabled = newValue; Self.save(); videos.forEach(showPoster); onChange?() }
     }
 
     // MARK: Удаление и дубликаты
@@ -350,8 +378,11 @@ final class LinuxEngine {
         let audio = FFmpeg.hasAudioToolboxAAC ? nil
             : await FFmpeg.preparePeakSafeAudio(input: v.url, info: info, settings: s, workDir: work)
         defer { if let audio { try? FileManager.default.removeItem(at: audio) } }
+        var cover = v.cover
+        if let q = v.posterQuery, let p = await Posters.shared.poster(for: q) { cover = p }
+        guard !cancelRequested else { v.state = .ready; onChange?(); return false }
         let args = FFmpeg.arguments(input: v.url, output: output, info: info, settings: s,
-                                    cover: v.cover, meta: meta, ipod: model.playlistName, preparedAudio: audio)
+                                    cover: cover, meta: meta, ipod: model.playlistName, preparedAudio: audio)
         let (status, err) = await run(ffmpeg, args, duration: info.duration) { p in v.state = .converting(p) }
         if status == 0 && !cancelRequested {
             v.outInfo = try? await FFmpeg.probe(output)

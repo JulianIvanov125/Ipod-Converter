@@ -51,6 +51,10 @@ Linux packages are on the same [Releases](https://github.com/JulianIvanov125/Ipo
 - Custom output settings on top of the preset: MP4/MOV, HEVC, up to 1080p, video and audio bitrate
 - Output files are named with the target, e.g. `Lost S01E01 [iPod 5.5G].m4v`; leftovers of older conversions
   (`_ipod5g_480`, "Unknown Artist" tags) are cleaned up
+- Official posters for films and TV series become the cover (season poster if there is one) — on the iPod, in the TV app
+  and in Finder; series come from [TVmaze](https://www.tvmaze.com), films from Wikipedia. Only the title and the film's
+  year are sent; videos shorter than 40 minutes are never looked up as films. No match or no internet — a frame of the
+  video is used. Turn it off with **Posters** (Mac: bottom bar, Linux: **⋮** menu)
 - Big batches run as a queue (two videos at a time) with an overall progress bar
 - Approximate time next to Convert — "≈ 3 min" before you start, "≈ 2 min left" while it runs (music too);
   it learns how fast your Mac converts

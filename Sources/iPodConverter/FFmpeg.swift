@@ -161,11 +161,9 @@ enum FFmpeg {
     }
 
     /// Превью: встроенная обложка исходника, а если её нет — кадр из видео.
-    /// Возвращает JPEG (до 640 px по ширине): он же показывается в карточке и вшивается в готовый файл.
+    /// Возвращает JPEG (см. coverOutput): он же показывается в карточке и вшивается в готовый файл.
     static func preview(_ url: URL, info: MediaInfo) async -> Data? {
         guard let ffmpeg = tool("ffmpeg") else { return nil }
-        let out = ["-frames:v", "1", "-vf", "scale='min(640,iw)':-2", "-q:v", "3",
-                   "-f", "image2pipe", "-c:v", "mjpeg", "-"]
         var args = ["-hide_banner", "-loglevel", "error", "-nostdin"]
         if let idx = info.coverStreamIndex {
             args += ["-i", url.path, "-map", "0:\(idx)"]
@@ -173,7 +171,24 @@ enum FFmpeg {
             let t = min(info.duration * 0.15, 30)
             args += ["-ss", String(format: "%.2f", t)] + decodeArgs(info) + ["-i", url.path, "-map", "0:V:0"]
         }
-        let data = try? await capture(ffmpeg, args + out)
+        let data = try? await capture(ffmpeg, args + coverOutput)
+        return (data?.isEmpty ?? true) ? nil : data
+    }
+
+    /// Вид обложки, который понимают и iTunes, и прошивки iPod: обычный (baseline) JPEG 4:2:0, длинная сторона до 600 px.
+    private static let coverOutput = [
+        "-frames:v", "1",
+        "-vf", "scale='min(600,iw)':'min(600,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=pc,format=yuvj420p",
+        "-q:v", "3", "-f", "image2pipe", "-c:v", "mjpeg", "-",
+    ]
+
+    /// Любая картинка (PNG, WebP, прогрессивный JPEG с сайта) → обложка для вшивания.
+    static func coverJPEG(_ image: Data) async -> Data? {
+        guard let ffmpeg = tool("ffmpeg") else { return nil }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("iPodConverter-cover-\(UUID().uuidString)")
+        guard (try? image.write(to: file)) != nil else { return nil }
+        defer { try? FileManager.default.removeItem(at: file) }
+        let data = try? await capture(ffmpeg, ["-hide_banner", "-loglevel", "error", "-nostdin", "-i", file.path] + coverOutput, timeout: 30)
         return (data?.isEmpty ?? true) ? nil : data
     }
 
@@ -247,7 +262,11 @@ enum FFmpeg {
             args += ["-filter:a:0", model.audioFilter,
                      "-c:a", enc, "-b:a", "\(model.audioKbps)k", "-ar", "\(model.audioRate)", "-ac", "2"]
         }
-        if let meta { args += metadataArguments(meta, ipod: ipod) }
+        if var meta {
+            // Без названия iPod показывает имя файла, а iTunes переименовывает файлы на нём в четыре буквы.
+            if meta.title.isEmpty, meta.category != .serial { meta.title = input.deletingPathExtension().lastPathComponent }
+            args += metadataArguments(meta, ipod: ipod)
+        }
         args += ["-movflags", "+faststart", "-f", model.container.muxer, "-progress", "pipe:1", "-nostats", output.path]
         return args
     }

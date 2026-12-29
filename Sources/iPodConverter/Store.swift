@@ -29,9 +29,39 @@ final class VideoItem: Identifiable {
     /// Свои настройки выхода для этого видео (nil — общие).
     var outputOverride: VideoOverride?
     /// Категория и теги (определяются автоматически, пользователь может поправить).
-    var meta: VideoMeta?
+    var meta: VideoMeta? {
+        didSet { if posterShownInCard, oldValue != meta { showPoster(afterEdit: true) } }
+    }
     /// JPEG-превью во временной папке — вшивается в готовый файл как обложка.
     @ObservationIgnored private var coverFile: URL?
+    @ObservationIgnored private var frame: NSImage?
+    /// В исходнике уже есть вертикальная обложка — это постер, другой не ищем.
+    @ObservationIgnored private var hasOwnPoster = false
+    @ObservationIgnored private var posterShownInCard = false
+    @ObservationIgnored private var posterTask: Task<Void, Never>?
+    /// Для каких iPod конвертация ждёт постер (ffmpeg ещё не запущен).
+    @ObservationIgnored private var waitingPoster: Set<IPodModel> = []
+
+    /// Какой постер искать для этого видео; nil — оставляем обложку ролика или кадр.
+    private var posterQuery: PosterQuery? {
+        guard Posters.enabled, online == nil, !hasOwnPoster, let meta, let info else { return nil }
+        return PosterQuery(meta: meta, duration: info.duration)
+    }
+
+    /// Показать на карточке постер, который попадёт в файл. Название поправили — ищем заново, когда допечатают.
+    func showPoster(afterEdit: Bool = false) {
+        posterShownInCard = true
+        posterTask?.cancel()
+        posterTask = Task {
+            if afterEdit { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+            guard !Task.isCancelled, info != nil else { return }
+            let q = posterQuery
+            var file: URL?
+            if let q { file = await Posters.shared.poster(for: q) }
+            guard !Task.isCancelled, q == posterQuery else { return }
+            thumbnail = file.flatMap { NSImage(contentsOf: $0) } ?? frame
+        }
+    }
     /// Скачано по ссылке: метаданные и обложка с сайта (теги и обложка берутся отсюда, а не из имени файла).
     @ObservationIgnored var online: OnlineVideo?
     /// iPod открытой вкладки — для него показываем состояние карточки.
@@ -113,7 +143,11 @@ final class VideoItem: Identifiable {
             // Обложка с сайта (превью ролика) — вместо кадра из видео.
             if let cover = online?.cover, let img = NSImage(contentsOf: cover) {
                 thumbnail = img
-                coverFile = cover
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent("iPodConverter", isDirectory: true)
+                    .appendingPathComponent("\(id.uuidString).jpg")
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if let raw = try? Data(contentsOf: cover), let jpeg = await FFmpeg.coverJPEG(raw),
+                   (try? jpeg.write(to: file)) != nil { coverFile = file } else { coverFile = cover }
             } else if let jpeg = await FFmpeg.preview(url, info: info) {
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent("iPodConverter", isDirectory: true)
                     .appendingPathComponent("\(id.uuidString).jpg")
@@ -124,7 +158,9 @@ final class VideoItem: Identifiable {
                 }.value
                 thumbnail = image
                 if saved { coverFile = file }
+                if info.coverStreamIndex != nil, let h = JPEGHeader(jpeg) { hasOwnPoster = h.height > h.width }
             }
+            frame = thumbnail
         } catch {
             base = .failed(error.localizedDescription)
             AppLog.error("Video not readable: \(url.path) — \(error.localizedDescription)")
@@ -142,10 +178,7 @@ final class VideoItem: Identifiable {
             return
         }
         let meta = self.meta ?? VideoMeta(category: .film, title: url.deletingPathExtension().lastPathComponent)
-        let (folder, base) = Self.destination(for: meta, videoRoot: videoRoot, fallback: url)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let output = Self.uniqueURL(in: folder, base: "\(base) [\(model.fileSuffix)]", ext: settings.container.rawValue)
-        let cover = coverFile.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        let frame = coverFile.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
         usedMeta = meta
         settingsBy[model] = settings
         bytesBy[model] = nil
@@ -153,7 +186,19 @@ final class VideoItem: Identifiable {
         musicBy[model] = nil
         self.addToMusic = addToMusic
         perModel[model] = .converting(0)
-        encode(pass: 1, settings: settings, ffmpeg: ffmpeg, info: info, output: output, cover: cover, meta: meta, model: model)
+        let start = { [self] (cover: URL?) in
+            let (folder, base) = Self.destination(for: meta, videoRoot: videoRoot, fallback: url)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let output = Self.uniqueURL(in: folder, base: "\(base) [\(model.fileSuffix)]", ext: settings.container.rawValue)
+            encode(pass: 1, settings: settings, ffmpeg: ffmpeg, info: info, output: output, cover: cover, meta: meta, model: model)
+        }
+        guard let q = posterQuery else { return start(frame) }
+        waitingPoster.insert(model)
+        Task {
+            let poster = await Posters.shared.poster(for: q)
+            guard waitingPoster.remove(model) != nil else { return }      // отменили, пока искали
+            start(poster ?? frame)
+        }
     }
 
     /// Один проход кодирования. Клип для 5G/5.5G с тяжёлыми секундами кодируется ещё раз, пока пики не уйдут.
@@ -227,7 +272,7 @@ final class VideoItem: Identifiable {
                     } else {
                         // Скачанным по ссылке ставим обложку и в самой «Музыке» — она видна сразу, не только в файле.
                         try await MusicLibrary.add(output, playlist: model.playlistName, name: meta?.title ?? "", artist: meta?.artist ?? "",
-                                                   cover: online != nil ? coverFile : nil)
+                                                   cover: online?.cover)
                     }
                     added = true
                     musicBy[model] = (inTV ? L.inTV(model.playlistName) : L.inMusic(model.playlistName), true)
@@ -256,7 +301,10 @@ final class VideoItem: Identifiable {
         // Ждущие в очереди — снимаем; идущую — останавливаем (её итог запишет finish).
         let queued = perModel.filter { $0.value == .queued }.map(\.key)
         for m in queued { perModel[m] = nil }
-        if !queued.isEmpty { ended() }
+        let waiting = waitingPoster
+        waitingPoster = []
+        for m in waiting { perModel[m] = nil }
+        if !queued.isEmpty || !waiting.isEmpty { ended() }
         job?.cancel()
     }
 
@@ -695,6 +743,7 @@ final class Store {
                     await TaskLimiter.probes.acquire()
                     await item.load()
                     await TaskLimiter.probes.release()
+                    item.showPoster()
                 }
             }
         }

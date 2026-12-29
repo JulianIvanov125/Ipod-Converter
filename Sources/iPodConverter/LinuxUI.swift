@@ -86,6 +86,7 @@ final class LinuxWindow {
     private var clearButton: Widget!
     private var banner: Widget!
     private var telemetryCheck: Widget!
+    private var posterCheck: Widget!
     private var linkEntry: Widget!
     private var dlStatus: Widget!
     private var dlProgress: Widget!
@@ -138,10 +139,15 @@ final class LinuxWindow {
         cg_tooltip(updButton, L.t("Check for updates", "Проверить обновления", "Перевірити оновлення", "Праверыць абнаўленні"))
         on(updButton, "clicked") { [unowned self] in self.checkForUpdates(userInitiated: true) }
         cg_header_end(header, updButton)
+        // Меню ⋮: «Постеры» и «Отправлять анонимную статистику».
+        let menu = cg_box(1, 6)!
+        cg_margins(menu, 6, 6, 6, 6)
+        posterCheck = cg_check_label(L.posters)
+        cg_tooltip(posterCheck, L.postersHelp)
+        cg_check_set(posterCheck, engine.findPosters ? 1 : 0)
+        on(posterCheck, "toggled") { [unowned self] in self.engine.findPosters = cg_check_get(self.posterCheck) != 0 }
+        cg_append(menu, posterCheck)
         if Telemetry.configured {
-            // Меню ⋮ с галочкой «Отправлять анонимную статистику».
-            let menu = cg_box(1, 6)!
-            cg_margins(menu, 6, 6, 6, 6)
             telemetryCheck = cg_check_label(L.telMenu)
             cg_check_set(telemetryCheck, Telemetry.consent == true ? 1 : 0)
             on(telemetryCheck, "toggled") { [unowned self] in
@@ -149,10 +155,10 @@ final class LinuxWindow {
                 if Telemetry.consent != on { Telemetry.consent = on }
             }
             cg_append(menu, telemetryCheck)
-            let more = cg_menu_button("open-menu-symbolic", menu)!
-            cg_css_class(more, "flat")
-            cg_header_end(header, more)
         }
+        let more = cg_menu_button("open-menu-symbolic", menu)!
+        cg_css_class(more, "flat")
+        cg_header_end(header, more)
         cg_toolbar_top(tv, header)
 
         // Плашка «Доступна версия …» — появляется, когда на GitHub есть версия новее.
@@ -480,7 +486,7 @@ final class LinuxWindow {
             }
             let vs = engine.videos.map { v in
                 var r = Row(id: v.id, title: v.meta.map { $0.artist.isEmpty ? $0.title : "\($0.artist) — \($0.title)" } ?? v.url.lastPathComponent,
-                    detail: videoDetail(v), state: v.state, cover: v.cover, isVideo: true)
+                    detail: videoDetail(v), state: v.state, cover: v.poster ?? v.cover, isVideo: true)
                 r.url = v.url
                 if let a = v.info, let b = v.outInfo {
                     r.change = "\(a.displayWidth)×\(a.displayHeight) → \(b.displayWidth)×\(b.displayHeight) · "
@@ -494,7 +500,7 @@ final class LinuxWindow {
             for g in engine.videoDuplicateGroups {
                 for (i, v) in g.all.enumerated() {
                     var r = Row(id: v.id, title: v.meta.map { $0.artist.isEmpty ? $0.title : "\($0.artist) — \($0.title)" } ?? v.url.lastPathComponent,
-                                detail: videoDetail(v) + "\n" + v.url.path, state: v.state, cover: v.cover, isVideo: true)
+                                detail: videoDetail(v) + "\n" + v.url.path, state: v.state, cover: v.poster ?? v.cover, isVideo: true)
                     r.dup = (v.id == g.keeper.id, i == 0)
                     r.url = v.url
                     out.append(r)

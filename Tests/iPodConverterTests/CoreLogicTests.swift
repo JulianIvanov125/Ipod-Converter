@@ -7,7 +7,7 @@ import Testing
 
 // MARK: - Помощники
 
-private func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Double = 60, audio: Bool = true) -> MediaInfo {
+func media(w: Int = 1920, h: Int = 1080, kbps: Int? = 5000, duration: Double = 60, audio: Bool = true) -> MediaInfo {
     MediaInfo(duration: duration, width: w, height: h, displayWidth: w, displayHeight: h, videoCodec: "h264",
               fps: 30, videoBitrate: kbps.map { $0 * 1000 }, hasAudio: audio, audioCodec: audio ? "aac" : nil,
               fileSize: 1, title: nil, artist: nil, coverStreamIndex: nil)
