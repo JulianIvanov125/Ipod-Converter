@@ -199,61 +199,25 @@ struct ContentView: View {
         }
     }
 
+    /// Всё в одну строку, а в узком окне — в две: иначе сжимаются подписи и кнопка «Конвертировать».
     private var footer: some View {
-        HStack(spacing: 12) {
-            Button {
-                store.openPanel()
-            } label: {
-                Label(L.add, systemImage: "plus")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                fileControls
+                Spacer()
+                libraryControls
+                actionControls
             }
-            .buttonStyle(.bordered)
-
-            OutputFolderControl(store: store)
-
-            OutputSettingsButton(store: store)
-
-            Spacer()
-
-            IPodStorageBadge(store: store)
-            SyncGuideButton(store: store)
-            PosterToggle(store: store)
-            Toggle(isOn: $store.addToMusic) {
-                Text(L.toLibrary(store.model.playlistName))
-                    .font(.system(size: 12))
-            }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .help(L.toLibraryHelp)
-
-            if let p = store.videoBatchProgress {
-                BatchProgress(done: p.done, total: p.total, fraction: p.fraction)
-            } else if let status = store.videoStatusForTab {
-                Label(status.text, systemImage: status.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(status.ok ? Color.green : Color.red)
-                    .lineLimit(1)
-            }
-            if let report = store.videoReportForTab, !store.isVideoBusy {
-                CopyReportButton(text: report)
-                ReportProblemButton(report: report)
-            }
-            ETALabel(seconds: store.isVideoBusy ? store.videoRemaining : store.videoEstimate, left: store.isVideoBusy)
-            if store.isVideoBusy {
-                Button(role: .destructive) {
-                    store.cancelVideos()
-                } label: {
-                    Label(L.stop, systemImage: "stop.fill")
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    fileControls
+                    Spacer(minLength: 0)
+                    actionControls
                 }
-                .buttonStyle(.bordered)
-            } else {
-                Button {
-                    store.convertAll()
-                } label: {
-                    Label(store.hasCheckedVideos ? L.convertSelectedN(store.videosToConvert.count) : L.convertN(store.videosToConvert.count),
-                          systemImage: "arrow.triangle.2.circlepath")
+                HStack(spacing: 12) {
+                    Spacer(minLength: 0)
+                    libraryControls
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(store.videosToConvert.isEmpty)
             }
         }
         .padding(.horizontal, 18)
@@ -261,6 +225,67 @@ struct ContentView: View {
         .clearGlass(in: RoundedRectangle(cornerRadius: 18))
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
+    }
+
+    @ViewBuilder private var fileControls: some View {
+        Button {
+            store.openPanel()
+        } label: {
+            Label(L.add, systemImage: "plus")
+        }
+        .buttonStyle(.bordered)
+
+        OutputFolderControl(store: store)
+
+        OutputSettingsButton(store: store)
+    }
+
+    @ViewBuilder private var libraryControls: some View {
+        IPodStorageBadge(store: store)
+        SyncGuideButton(store: store)
+        PosterToggle(store: store)
+        Toggle(isOn: $store.addToMusic) {
+            Text(L.toLibrary(store.model.playlistName))
+                .font(.system(size: 12))
+                .lineLimit(1)
+        }
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .help(L.toLibraryHelp)
+    }
+
+    @ViewBuilder private var actionControls: some View {
+        if let p = store.videoBatchProgress {
+            BatchProgress(done: p.done, total: p.total, fraction: p.fraction)
+        } else if let status = store.videoStatusForTab {
+            Label(status.text, systemImage: status.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(status.ok ? Color.green : Color.red)
+                .lineLimit(1)
+        }
+        if let report = store.videoReportForTab, !store.isVideoBusy {
+            CopyReportButton(text: report)
+            ReportProblemButton(report: report)
+        }
+        ETALabel(seconds: store.isVideoBusy ? store.videoRemaining : store.videoEstimate, left: store.isVideoBusy)
+        if store.isVideoBusy {
+            Button(role: .destructive) {
+                store.cancelVideos()
+            } label: {
+                Label(L.stop, systemImage: "stop.fill")
+            }
+            .buttonStyle(.bordered)
+        } else {
+            Button {
+                store.convertAll()
+            } label: {
+                Label(store.hasCheckedVideos ? L.convertSelectedN(store.videosToConvert.count) : L.convertN(store.videosToConvert.count),
+                      systemImage: "arrow.triangle.2.circlepath")
+            }
+            .buttonStyle(.borderedProminent)
+            .fixedSize()
+            .disabled(store.videosToConvert.isEmpty)
+        }
     }
 }
 
@@ -980,55 +1005,20 @@ struct VideoToolbar: View {
         let busy = store.items.contains { $0.isConverting }
         let checked = store.checkedVideos.count
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                let extras = store.videoDuplicateExtras
-                Picker("", selection: $store.videoScope) {
-                    Text(L.scopeAllVideos(store.videoScope == .duplicates ? store.items.count : store.visibleVideos.count)).tag(Store.MusicScope.all)
-                    Text(L.scopeSelected(checked)).tag(Store.MusicScope.selected)
-                    Text(L.scopeDuplicates(extras.count)).tag(Store.MusicScope.duplicates)
+            // В узком окне фильтр — второй строкой, иначе оба переключателя вылезают за края.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    scopeControls(busy: busy, checked: checked)
+                    Spacer()
+                    filterControls(busy: busy)
                 }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                .disabled(busy)
-
-                if store.videoScope == .duplicates {
-                    let allOn = !extras.isEmpty && extras.allSatisfy { store.videoDupSelection.contains($0.id) }
-                    Button(allOn ? L.uncheckAll : L.checkAll) { store.setAllVideoDuplicatesSelected(!allOn) }
-                        .buttonStyle(.link).font(.system(size: 12)).disabled(extras.isEmpty)
-                        .help(L.dupSelectAllHelp)
-                    let sel = store.selectedVideoDuplicates
-                    Button(role: .destructive) { confirmTrash = true } label: {
-                        Label(L.dupTrashN(sel.count), systemImage: "trash")
-                    }
-                    .buttonStyle(.borderedProminent).tint(.red).controlSize(.small)
-                    .disabled(sel.isEmpty || busy)
-                    .alert(L.dupTrashConfirmTitle(sel.count), isPresented: $confirmTrash) {
-                        Button(L.dupTrashN(sel.count), role: .destructive) { store.trashVideoDuplicates(sel) }
-                        Button(L.cancel, role: .cancel) {}
-                    } message: {
-                        Text(L.dupTrashConfirmText)
-                    }
-                } else {
-                    let allChecked = !store.visibleVideos.isEmpty && store.visibleVideos.allSatisfy(\.isChecked)
-                    Button(allChecked ? L.uncheckAll : L.checkAll) { store.setAllVideosChecked(!allChecked) }
-                        .buttonStyle(.link).font(.system(size: 12)).disabled(busy)
-                }
-
-                Spacer()
-
-                // Фильтр: показываем только выбранный тип
-                Picker("", selection: $store.videoFilter) {
-                    Text(L.filterAll(store.videoCount(nil))).tag(VideoCategory?.none)
-                    ForEach(VideoCategory.allCases) { c in
-                        Label("\(c.pluralName) \(store.videoCount(c))", systemImage: c.icon).tag(VideoCategory?.some(c))
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) { scopeControls(busy: busy, checked: checked) }
+                    HStack(spacing: 12) {
+                        filterControls(busy: busy)
+                        Spacer(minLength: 0)
                     }
                 }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                .help(L.filterHelp)
-
-                Button(L.clearList) { store.clearVideos() }
-                    .buttonStyle(.link).font(.system(size: 12)).foregroundStyle(.secondary)
-                    .disabled(busy)
-                    .help(busy ? L.waitForConversion : "")
             }
             // Тип для всех отмеченных разом
             if checked > 0 {
@@ -1048,6 +1038,57 @@ struct VideoToolbar: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 8)
+    }
+
+    @ViewBuilder private func scopeControls(busy: Bool, checked: Int) -> some View {
+        let extras = store.videoDuplicateExtras
+        Picker("", selection: $store.videoScope) {
+            Text(L.scopeAllVideos(store.videoScope == .duplicates ? store.items.count : store.visibleVideos.count)).tag(Store.MusicScope.all)
+            Text(L.scopeSelected(checked)).tag(Store.MusicScope.selected)
+            Text(L.scopeDuplicates(extras.count)).tag(Store.MusicScope.duplicates)
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+        .disabled(busy)
+
+        if store.videoScope == .duplicates {
+            let allOn = !extras.isEmpty && extras.allSatisfy { store.videoDupSelection.contains($0.id) }
+            Button(allOn ? L.uncheckAll : L.checkAll) { store.setAllVideoDuplicatesSelected(!allOn) }
+                .buttonStyle(.link).font(.system(size: 12)).disabled(extras.isEmpty)
+                .help(L.dupSelectAllHelp)
+            let sel = store.selectedVideoDuplicates
+            Button(role: .destructive) { confirmTrash = true } label: {
+                Label(L.dupTrashN(sel.count), systemImage: "trash")
+            }
+            .buttonStyle(.borderedProminent).tint(.red).controlSize(.small)
+            .disabled(sel.isEmpty || busy)
+            .alert(L.dupTrashConfirmTitle(sel.count), isPresented: $confirmTrash) {
+                Button(L.dupTrashN(sel.count), role: .destructive) { store.trashVideoDuplicates(sel) }
+                Button(L.cancel, role: .cancel) {}
+            } message: {
+                Text(L.dupTrashConfirmText)
+            }
+        } else {
+            let allChecked = !store.visibleVideos.isEmpty && store.visibleVideos.allSatisfy(\.isChecked)
+            Button(allChecked ? L.uncheckAll : L.checkAll) { store.setAllVideosChecked(!allChecked) }
+                .buttonStyle(.link).font(.system(size: 12)).disabled(busy)
+        }
+    }
+
+    @ViewBuilder private func filterControls(busy: Bool) -> some View {
+        // Фильтр: показываем только выбранный тип
+        Picker("", selection: $store.videoFilter) {
+            Text(L.filterAll(store.videoCount(nil))).tag(VideoCategory?.none)
+            ForEach(VideoCategory.allCases) { c in
+                Label("\(c.pluralName) \(store.videoCount(c))", systemImage: c.icon).tag(VideoCategory?.some(c))
+            }
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+        .help(L.filterHelp)
+
+        Button(L.clearList) { store.clearVideos() }
+            .buttonStyle(.link).font(.system(size: 12)).foregroundStyle(.secondary)
+            .disabled(busy)
+            .help(busy ? L.waitForConversion : "")
     }
 }
 
